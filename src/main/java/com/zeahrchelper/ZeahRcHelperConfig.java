@@ -223,20 +223,20 @@ public interface ZeahRcHelperConfig extends Config
 	@Range(min = 3, max = 120)
 	@ConfigItem(
 		keyName = "idleReminderSeconds",
-		name = "Idle reminder (seconds)",
-		description = "Warn if you stand still in the Arceuus RC area this long",
+		name = "Idle delay (seconds)",
+		description = "Count you as idle after this long without moving or animating, when no finished step was spotted",
 		section = reminderSection,
 		position = 5
 	)
 	default int idleReminderSeconds()
 	{
-		return 15;
+		return 5;
 	}
 
 	@ConfigItem(
 		keyName = "idleFlash",
 		name = "Idle screen tint",
-		description = "Gently tint the screen when idle. Off by default.",
+		description = "Gently tint the screen while you're idle, at the same moments as the idle notification. Off by default.",
 		section = reminderSection,
 		position = 6
 	)

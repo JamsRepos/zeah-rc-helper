@@ -9,8 +9,62 @@ import org.junit.Test;
 public class IdleDetectorTest
 {
 	private static final int SLOTS = 28;
+	private static final long GAME_TICK_MILLIS = 600;
+	private static final long GRACE_DELAY_MILLIS = 5_000;
 
 	private final IdleDetector detector = new IdleDetector();
+	/** Game time; each {@link #tick} moves it on by one game tick. */
+	private long now;
+
+	@Test
+	public void standingStillAlertsOnceTheGraceDelayHasPassed()
+	{
+		IdleDetector.Outcome arrived = detector.observe(tick(dense(0), dense(0)).moved(true).stepLabel("Venerate").build());
+		IdleDetector.Outcome beforeDelay = null;
+		// 8 still ticks = 4.8 s, just short of the 5 s grace delay.
+		for (int i = 0; i < 8; i++)
+		{
+			beforeDelay = detector.observe(tick(dense(0), dense(0)).stepLabel("Venerate").build());
+			assertNull(beforeDelay.getAlert());
+		}
+		IdleDetector.Outcome afterDelay = detector.observe(tick(dense(0), dense(0)).stepLabel("Venerate").build());
+
+		assertFalse(arrived.isIdle());
+		assertFalse(beforeDelay.isIdle());
+		assertEquals("Zeah RC: Venerate", afterDelay.getAlert());
+		assertTrue(afterDelay.isIdle());
+	}
+
+	@Test
+	public void anExactSignalThenTheFallbackAlertsOnlyOnce()
+	{
+		IdleDetector.Outcome loadFull = detector.observe(
+			tick(dense(SLOTS - 1), dense(SLOTS)).stepLabel("Venerate").build());
+		int alerts = 0;
+		for (int i = 0; i < 20; i++)
+		{
+			if (detector.observe(tick(dense(SLOTS), dense(SLOTS)).stepLabel("Venerate").build()).getAlert() != null)
+			{
+				alerts++;
+			}
+		}
+
+		assertEquals("Zeah RC: Venerate", loadFull.getAlert());
+		assertEquals(0, alerts);
+	}
+
+	@Test
+	public void animatingWhileStandingStillNeverTriggersTheFallback()
+	{
+		for (int i = 0; i < 50; i++)
+		{
+			IdleDetector.Outcome outcome = detector.observe(
+				tick(carrying(0, 10, 1), carrying(0, 10, 1)).animating(true).stepLabel("Chisel").build());
+
+			assertNull(outcome.getAlert());
+			assertFalse(outcome.isIdle());
+		}
+	}
 
 	@Test
 	public void loadFillingAlertsStraightAwayWithTheStepLabel()
@@ -205,13 +259,17 @@ public class IdleDetectorTest
 		assertTrue(outcome.isIdle());
 	}
 
-	private static IdleDetector.Observation.ObservationBuilder tick(
+	/** The next game tick, in the area, with the default grace delay. */
+	private IdleDetector.Observation.ObservationBuilder tick(
 		InventorySnapshot previous, InventorySnapshot current)
 	{
+		now += GAME_TICK_MILLIS;
 		return IdleDetector.Observation.builder()
 			.previous(previous)
 			.current(current)
-			.inArea(true);
+			.inArea(true)
+			.nowMillis(now)
+			.graceDelayMillis(GRACE_DELAY_MILLIS);
 	}
 
 	/** Only Dense Blocks besides the tools; the rest of the 28 slots are empty. */

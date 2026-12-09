@@ -92,7 +92,9 @@ public class ZeahRcHelperPlugin extends Plugin
 	@Inject
 	private Notifier notifier;
 
-	private final IdleDetector idleDetector = new IdleDetector();
+	@Inject
+	private IdleDetector idleDetector;
+
 	/** Last tick's inventory and tile, for the Idle observation. */
 	private InventorySnapshot lastSnapshot;
 	private WorldPoint lastTile;
@@ -171,6 +173,8 @@ public class ZeahRcHelperPlugin extends Plugin
 				&& (player.getAnimation() != -1 || player.getPoseAnimation() != player.getIdlePoseAnimation()))
 			.inArea(ZeahRcArea.isInArceuusRc(client))
 			.stepLabel(step == RotationStep.IDLE ? null : step.getLabel())
+			.nowMillis(System.currentTimeMillis())
+			.graceDelayMillis(config.idleReminderSeconds() * 1000L)
 			.build());
 
 		lastSnapshot = snapshot;

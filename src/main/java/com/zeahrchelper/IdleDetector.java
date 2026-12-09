@@ -1,6 +1,8 @@
 package com.zeahrchelper;
 
+import javax.inject.Singleton;
 import lombok.Builder;
+import lombok.Getter;
 import lombok.Value;
 
 /**
@@ -10,6 +12,7 @@ import lombok.Value;
  * One alert goes out per Idle episode. The episode ends, and the alert re-arms, when the player
  * moves or starts animating.
  */
+@Singleton
 public class IdleDetector
 {
 	@Value
@@ -24,6 +27,9 @@ public class IdleDetector
 		boolean animating;
 		boolean inArea;
 		String stepLabel;
+		long nowMillis;
+		/** How long standing still without animating counts as Idle when no exact signal fired. */
+		long graceDelayMillis;
 	}
 
 	@Value
@@ -34,10 +40,13 @@ public class IdleDetector
 	}
 
 	/** The player is waiting on their own next click. */
+	@Getter
 	private boolean idle;
 	/** The alert for the current Idle episode has gone out. */
 	private boolean alerted;
 	private boolean wasAnimating;
+	/** When the player last moved or animated; null until the first observation. */
+	private Long lastActiveMillis;
 
 	/** Forget the current Idle episode, e.g. on the login screen or when the plugin stops. */
 	public void reset()
@@ -45,6 +54,7 @@ public class IdleDetector
 		idle = false;
 		alerted = false;
 		wasAnimating = false;
+		lastActiveMillis = null;
 	}
 
 	public Outcome observe(Observation observation)
@@ -57,6 +67,11 @@ public class IdleDetector
 
 		boolean startedAnimating = observation.isAnimating() && !wasAnimating;
 		wasAnimating = observation.isAnimating();
+		long now = observation.getNowMillis();
+		if (lastActiveMillis == null || observation.isMoved() || observation.isAnimating())
+		{
+			lastActiveMillis = now;
+		}
 
 		if (stepFinished(observation))
 		{
@@ -66,6 +81,11 @@ public class IdleDetector
 		{
 			idle = false;
 			alerted = false;
+		}
+		else if (now - lastActiveMillis >= observation.getGraceDelayMillis())
+		{
+			// Fallback: no exact signal, but no movement or animation for the grace delay.
+			idle = true;
 		}
 
 		String alert = null;
