@@ -2,6 +2,7 @@ package com.zeahrchelper.overlay;
 
 import com.zeahrchelper.AgilityShortcut;
 import com.zeahrchelper.HelperAction;
+import com.zeahrchelper.PathTiles;
 import com.zeahrchelper.RotationHelper;
 import com.zeahrchelper.ZeahRcHelperConfig;
 import java.awt.BasicStroke;
@@ -9,6 +10,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.Shape;
 import java.awt.Stroke;
 import java.awt.geom.Path2D;
 import java.util.List;
@@ -26,16 +28,26 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 
 public class PathMinimapOverlay extends Overlay
 {
-	private static final int MINIMAP_RANGE = 6400;
+	/**
+	 * Local-unit range passed to {@link Perspective#localToMinimap}. 256 tiles covers the whole
+	 * Arceuus area (under 200 tiles across); the clip trims the line to the visible minimap.
+	 */
+	private static final int MINIMAP_RANGE = 256 * Perspective.LOCAL_TILE_SIZE;
 	private static final Stroke PATH_OUTLINE = new BasicStroke(4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
 	private static final Stroke PATH_LINE = new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
 
 	private final Client client;
 	private final ZeahRcHelperConfig config;
 	private final RotationHelper rotationHelper;
+	private final MinimapClip minimapClip;
+	private final PathTiles.Cache pathTiles = new PathTiles.Cache();
 
 	@Inject
-	private PathMinimapOverlay(Client client, ZeahRcHelperConfig config, RotationHelper rotationHelper)
+	private PathMinimapOverlay(
+		Client client,
+		ZeahRcHelperConfig config,
+		RotationHelper rotationHelper,
+		MinimapClip minimapClip)
 	{
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ABOVE_WIDGETS);
@@ -43,6 +55,7 @@ public class PathMinimapOverlay extends Overlay
 		this.client = client;
 		this.config = config;
 		this.rotationHelper = rotationHelper;
+		this.minimapClip = minimapClip;
 	}
 
 	@Override
@@ -59,18 +72,51 @@ public class PathMinimapOverlay extends Overlay
 			return null;
 		}
 
+		Shape clip = minimapClip.shape();
+		if (clip == null)
+		{
+			return null;
+		}
+
+		Path2D.Float line = buildLine(pathTiles.expand(action.getPath()));
+		if (line == null)
+		{
+			return null;
+		}
+
 		Color base = action.getColor() != null ? action.getColor() : Color.CYAN;
-		renderPath(graphics, action.getPath(), base);
+		Shape oldClip = graphics.getClip();
+		Stroke oldStroke = graphics.getStroke();
+		Object oldHint = graphics.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
+		try
+		{
+			graphics.clip(clip);
+			graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+			graphics.setStroke(PATH_OUTLINE);
+			graphics.setColor(new Color(0, 0, 0, 140));
+			graphics.draw(line);
+			graphics.setStroke(PATH_LINE);
+			graphics.setColor(new Color(base.getRed(), base.getGreen(), base.getBlue(), 220));
+			graphics.draw(line);
+		}
+		finally
+		{
+			graphics.setClip(oldClip);
+			graphics.setStroke(oldStroke);
+			graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+				oldHint != null ? oldHint : RenderingHints.VALUE_ANTIALIAS_OFF);
+		}
 		return null;
 	}
 
-	private void renderPath(Graphics2D graphics, List<WorldPoint> path, Color base)
+	/** A polyline from the player through every tile, broken only at Agility hops. */
+	private Path2D.Float buildLine(List<WorldPoint> tiles)
 	{
 		Player player = client.getLocalPlayer();
 		WorldView worldView = client.getTopLevelWorldView();
-		if (worldView == null)
+		if (worldView == null || tiles == null)
 		{
-			return;
+			return null;
 		}
 
 		Path2D.Float line = new Path2D.Float();
@@ -86,24 +132,22 @@ public class PathMinimapOverlay extends Overlay
 			}
 		}
 
-		for (int i = 0; i < path.size(); i++)
+		boolean pendingGap = false;
+		for (WorldPoint tile : tiles)
 		{
-			WorldPoint tile = path.get(i);
 			Point mini = toMinimap(tile, worldView, player);
 			if (mini == null)
 			{
+				pendingGap = true;
 				prevTile = tile;
 				continue;
 			}
-			boolean gap = AgilityShortcut.hopBetween(prevTile, tile);
-			if (!started)
+			boolean gap = pendingGap || AgilityShortcut.hopBetween(prevTile, tile);
+			pendingGap = false;
+			if (!started || gap)
 			{
 				line.moveTo(mini.getX(), mini.getY());
 				started = true;
-			}
-			else if (gap)
-			{
-				line.moveTo(mini.getX(), mini.getY());
 			}
 			else
 			{
@@ -112,23 +156,7 @@ public class PathMinimapOverlay extends Overlay
 			prevTile = tile;
 		}
 
-		if (!started)
-		{
-			return;
-		}
-
-		Stroke oldStroke = graphics.getStroke();
-		Object oldHint = graphics.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
-		graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-		graphics.setStroke(PATH_OUTLINE);
-		graphics.setColor(new Color(0, 0, 0, 140));
-		graphics.draw(line);
-		graphics.setStroke(PATH_LINE);
-		graphics.setColor(new Color(base.getRed(), base.getGreen(), base.getBlue(), 220));
-		graphics.draw(line);
-		graphics.setStroke(oldStroke);
-		graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-			oldHint != null ? oldHint : RenderingHints.VALUE_ANTIALIAS_OFF);
+		return started ? line : null;
 	}
 
 	private Point toMinimap(WorldPoint tile, WorldView worldView, Player player)
