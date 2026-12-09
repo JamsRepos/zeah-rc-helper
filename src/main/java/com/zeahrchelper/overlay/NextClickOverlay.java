@@ -2,6 +2,7 @@ package com.zeahrchelper.overlay;
 
 import com.zeahrchelper.AgilityShortcut;
 import com.zeahrchelper.HelperAction;
+import com.zeahrchelper.PathTiles;
 import com.zeahrchelper.RotationHelper;
 import com.zeahrchelper.ZeahRcHelperConfig;
 import java.awt.BasicStroke;
@@ -39,6 +40,7 @@ public class NextClickOverlay extends Overlay
 	private final Client client;
 	private final ZeahRcHelperConfig config;
 	private final RotationHelper rotationHelper;
+	private final PathTiles.Cache pathTiles = new PathTiles.Cache();
 
 	@Inject
 	private NextClickOverlay(Client client, ZeahRcHelperConfig config, RotationHelper rotationHelper)
@@ -67,7 +69,7 @@ public class NextClickOverlay extends Overlay
 		Color base = action.getColor() != null ? action.getColor() : Color.CYAN;
 		if (config.pathDisplay().showsFloor())
 		{
-			renderPath(graphics, action.getPath(), base);
+			renderPath(graphics, pathTiles.expand(action.getPath()), base);
 		}
 		if (config.highlightNextClick())
 		{
@@ -84,6 +86,10 @@ public class NextClickOverlay extends Overlay
 		return null;
 	}
 
+	/**
+	 * Draws the path tile to tile. A tile that can't be projected (off the loaded scene or behind
+	 * the camera) only breaks the line around itself, so expect {@link PathTiles#expand} input.
+	 */
 	private void renderPath(Graphics2D graphics, List<WorldPoint> path, Color base)
 	{
 		if (path == null || path.size() < 2)
