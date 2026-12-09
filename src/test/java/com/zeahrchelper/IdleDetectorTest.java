@@ -135,6 +135,76 @@ public class IdleDetectorTest
 		assertEquals("Zeah RC: You're idle", outcome.getAlert());
 	}
 
+	@Test
+	public void venerateDoneAlertsStraightAway()
+	{
+		IdleDetector.Outcome outcome = detector.observe(tick(carrying(SLOTS, 0, 0), carrying(0, SLOTS, 0))
+			.animating(true)
+			.stepLabel("Chisel")
+			.build());
+
+		assertEquals("Zeah RC: Chisel", outcome.getAlert());
+		assertTrue(outcome.isIdle());
+	}
+
+	@Test
+	public void lastDarkBlockChiselledAlertsStraightAway()
+	{
+		IdleDetector.Outcome outcome = detector.observe(tick(carrying(0, 1, 36), carrying(0, 0, 40))
+			.animating(true)
+			.moved(true)
+			.stepLabel("Return")
+			.build());
+
+		assertEquals("Zeah RC: Return", outcome.getAlert());
+	}
+
+	@Test
+	public void chisellingInPlaceNeverAlerts()
+	{
+		for (int dark = SLOTS - 1; dark > 1; dark--)
+		{
+			IdleDetector.Outcome outcome = detector.observe(
+				tick(carrying(0, dark, 1), carrying(0, dark - 1, 1)).animating(true).stepLabel("Chisel").build());
+
+			assertNull(outcome.getAlert());
+			assertFalse(outcome.isIdle());
+		}
+	}
+
+	@Test
+	public void darkBlocksStayingAtZeroDoNotAlert()
+	{
+		IdleDetector.Outcome outcome = detector.observe(
+			tick(carrying(5, 0, 0), carrying(6, 0, 0)).animating(true).stepLabel("Mine").build());
+
+		assertNull(outcome.getAlert());
+	}
+
+	@Test
+	public void bindingTheFragmentsAlertsStraightAway()
+	{
+		IdleDetector.Outcome outcome = detector.observe(tick(carrying(0, 20, 120), carrying(0, 20, 0))
+			.animating(true)
+			.stepLabel("Chisel")
+			.build());
+
+		assertEquals("Zeah RC: Chisel", outcome.getAlert());
+	}
+
+	@Test
+	public void runestoneDepletingAlertsStraightAway()
+	{
+		IdleDetector.Outcome outcome = detector.observe(tick(dense(10), dense(11))
+			.runestoneDepleted(true)
+			.animating(true)
+			.stepLabel("Mine")
+			.build());
+
+		assertEquals("Zeah RC: Mine", outcome.getAlert());
+		assertTrue(outcome.isIdle());
+	}
+
 	private static IdleDetector.Observation.ObservationBuilder tick(
 		InventorySnapshot previous, InventorySnapshot current)
 	{
@@ -147,7 +217,14 @@ public class IdleDetectorTest
 	/** Only Dense Blocks besides the tools; the rest of the 28 slots are empty. */
 	private static InventorySnapshot dense(int count)
 	{
-		return new InventorySnapshot(
-			count, 0, 0, SLOTS - count, true, true, false, false, true, false, -1, true, false, 0, 0, false);
+		return carrying(count, 0, 0);
+	}
+
+	/** The fragment stack takes one slot; every other slot not holding a block is empty. */
+	private static InventorySnapshot carrying(int dense, int dark, int fragments)
+	{
+		int used = dense + dark + (fragments > 0 ? 1 : 0);
+		return new InventorySnapshot(dense, dark, fragments, SLOTS - used,
+			true, true, false, false, true, false, -1, true, fragments > 0, 0, 0, false);
 	}
 }

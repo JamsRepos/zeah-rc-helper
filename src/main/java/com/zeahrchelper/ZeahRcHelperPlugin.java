@@ -96,6 +96,8 @@ public class ZeahRcHelperPlugin extends Plugin
 	/** Last tick's inventory and tile, for the Idle observation. */
 	private InventorySnapshot lastSnapshot;
 	private WorldPoint lastTile;
+	/** The runestone the player was mining went depleted since the last tick. */
+	private boolean runestoneDepleted;
 
 	@Override
 	protected void startUp()
@@ -163,6 +165,7 @@ public class ZeahRcHelperPlugin extends Plugin
 		IdleDetector.Outcome outcome = idleDetector.observe(IdleDetector.Observation.builder()
 			.previous(lastSnapshot)
 			.current(snapshot)
+			.runestoneDepleted(runestoneDepleted)
 			.moved(tile != null && lastTile != null && !tile.equals(lastTile))
 			.animating(player != null
 				&& (player.getAnimation() != -1 || player.getPoseAnimation() != player.getIdlePoseAnimation()))
@@ -172,6 +175,7 @@ public class ZeahRcHelperPlugin extends Plugin
 
 		lastSnapshot = snapshot;
 		lastTile = tile;
+		runestoneDepleted = false;
 		if (outcome.getAlert() != null)
 		{
 			notifier.notify(config.idleNotification(), outcome.getAlert());
@@ -183,6 +187,7 @@ public class ZeahRcHelperPlugin extends Plugin
 		idleDetector.reset();
 		lastSnapshot = null;
 		lastTile = null;
+		runestoneDepleted = false;
 	}
 
 	@Subscribe
@@ -259,6 +264,12 @@ public class ZeahRcHelperPlugin extends Plugin
 		int id = event.getVarbitId();
 		if (id == VarbitID.ARCEUUS_RUNESTONE_1 || id == VarbitID.ARCEUUS_RUNESTONE_2)
 		{
+			// lastTile is null until the first tick after login, so the varbits arriving on login
+			// beside an already-depleted stone don't count as it depleting now.
+			if (event.getValue() != 0 && lastTile != null && sceneTracker.isBesideRunestone(id, lastTile))
+			{
+				runestoneDepleted = true;
+			}
 			rotationHelper.update();
 		}
 	}

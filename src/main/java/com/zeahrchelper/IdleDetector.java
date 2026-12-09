@@ -18,6 +18,8 @@ public class IdleDetector
 	{
 		InventorySnapshot previous;
 		InventorySnapshot current;
+		/** The runestone the player was mining went depleted since the last tick. */
+		boolean runestoneDepleted;
 		boolean moved;
 		boolean animating;
 		boolean inArea;
@@ -56,7 +58,7 @@ public class IdleDetector
 		boolean startedAnimating = observation.isAnimating() && !wasAnimating;
 		wasAnimating = observation.isAnimating();
 
-		if (isLoadFull(observation))
+		if (stepFinished(observation))
 		{
 			idle = true;
 		}
@@ -76,13 +78,28 @@ public class IdleDetector
 		return new Outcome(alert, idle);
 	}
 
-	/** Empty slots reach 0 while Dense Blocks go up. */
-	private static boolean isLoadFull(Observation observation)
+	/** An exact signal that the current step has finished, so the player is Idle straight away. */
+	private static boolean stepFinished(Observation observation)
 	{
+		if (observation.isRunestoneDepleted())
+		{
+			return true;
+		}
 		InventorySnapshot previous = observation.getPrevious();
 		InventorySnapshot current = observation.getCurrent();
-		return previous != null && current != null
-			&& current.getEmptySlots() == 0
+		if (previous == null || current == null)
+		{
+			return false;
+		}
+		boolean loadFull = current.getEmptySlots() == 0
 			&& current.getDenseBlocks() > previous.getDenseBlocks();
+		boolean venerateDone = current.getDenseBlocks() < previous.getDenseBlocks()
+			&& current.getDarkBlocks() > previous.getDarkBlocks();
+		// Covers both the Chisel run and chiselling at the altar.
+		boolean chisellingDone = previous.getDarkBlocks() > 0 && current.getDarkBlocks() == 0;
+		// Binding uses up the whole Fragment stack. The count itself is partly inferred and a Check
+		// can correct it downward mid-chisel, so the stack going away is the reliable signal.
+		boolean bindingDone = previous.isHasFragments() && !current.isHasFragments();
+		return loadFull || venerateDone || chisellingDone || bindingDone;
 	}
 }
