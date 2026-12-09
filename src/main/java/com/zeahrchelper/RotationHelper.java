@@ -1,6 +1,7 @@
 package com.zeahrchelper;
 
 import java.awt.Color;
+import java.util.Collections;
 import java.util.List;
 import javax.inject.Inject;
 import javax.inject.Singleton;
@@ -229,6 +230,16 @@ public class RotationHelper
 		if (altarReach == BloodAltarReach.State.STAND_THEN_CLICK)
 		{
 			path = pathRouter.straightTo(start, ZeahRcArea.DARK_APPROACH, ownPath);
+		}
+		else if (atMine && (step == RotationStep.MINE_FIRST || step == RotationStep.MINE_SECOND))
+		{
+			// The runestone object is null while mining, so the line shows only when there's a stone to walk to.
+			WorldView worldView = client.getTopLevelWorldView();
+			path = pathRouter.insideMine(
+				start,
+				destination == null ? null : destination.getWorldLocation(),
+				ownPath,
+				(from, to) -> Pathfinder.find(worldView, from, to, Collections.emptyList()));
 		}
 		else
 		{

@@ -110,6 +110,36 @@ public class RcPathRouterTest
 		assertTrue(router.straightTo(ZeahRcArea.DARK_ALTAR, ZeahRcArea.DARK_APPROACH, false).isEmpty());
 	}
 
+	@Test
+	public void insideTheMineTheLineToTheOtherRunestoneIsTheSearchedPath()
+	{
+		WorldPoint south = ZeahRcArea.MINE_STAND;
+		List<WorldPoint> searched = List.of(south, new WorldPoint(1755, 3865, 0), ZeahRcArea.RUNESTONE_NORTH);
+
+		assertEquals(searched, router.insideMine(south, ZeahRcArea.RUNESTONE_NORTH, true, (from, to) -> searched));
+	}
+
+	@Test
+	public void insideTheMineAFailedSearchDrawsAStraightLine()
+	{
+		assertEquals(List.of(ZeahRcArea.MINE_STAND, ZeahRcArea.RUNESTONE_NORTH),
+			router.insideMine(ZeahRcArea.MINE_STAND, ZeahRcArea.RUNESTONE_NORTH, true, (from, to) -> List.of()));
+	}
+
+	@Test
+	public void insideTheMineNoLineIsDrawnWithoutARunestoneOrWithTheDisplayOff()
+	{
+		// No runestone: the player is mining, or both are depleted.
+		assertTrue(router.insideMine(ZeahRcArea.MINE_STAND, null, true, (from, to) -> fail()).isEmpty());
+		assertTrue(router.insideMine(ZeahRcArea.MINE_STAND, ZeahRcArea.RUNESTONE_NORTH, false, (from, to) -> fail())
+			.isEmpty());
+	}
+
+	private static List<WorldPoint> fail()
+	{
+		throw new AssertionError("searched when no line should be drawn");
+	}
+
 	private List<WorldPoint> goBlood(WorldPoint player)
 	{
 		return router.pathTo(player, RotationStep.GO_ALTAR, RcMode.BLOOD, null, 99, false, true);

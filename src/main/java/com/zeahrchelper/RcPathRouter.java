@@ -3,9 +3,11 @@ package com.zeahrchelper;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.BiFunction;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import lombok.Value;
+import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.TileObject;
 import net.runelite.api.coords.WorldPoint;
 
@@ -14,6 +16,7 @@ import net.runelite.api.coords.WorldPoint;
  * player's {@link RouteCursor} position to its end, after a straight-line Join from the player when
  * they're off it. Runs once per game tick.
  */
+@Slf4j
 @Singleton
 public class RcPathRouter
 {
@@ -25,6 +28,11 @@ public class RcPathRouter
 
 	/** The pick the cursor is matched against; a different one is a new Route. */
 	private RouteSelector.Selection cursorSelection;
+
+	/** The last line inside the mine, and the tiles it was searched between. */
+	private List<WorldPoint> minePath = Collections.emptyList();
+	private WorldPoint minePlayer;
+	private WorldPoint mineRunestone;
 
 	@Inject
 	RcPathRouter(SceneTracker sceneTracker, RouteCatalogue catalogue)
@@ -74,8 +82,14 @@ public class RcPathRouter
 		}
 
 		List<WorldPoint> route = selection.getRoute();
+		if (selection != cursorSelection)
+		{
+			log.debug("Route picked: step={} destination={} leg={} agility={} tiles={} player={}",
+				step, selection.getDestination(), selection.getLeg(), baseAgility, route.size(), player);
+		}
 		if (route.isEmpty())
 		{
+			cursorSelection = selection;
 			return straightTo(player, selection.getDestination(), true);
 		}
 		int from = selection == cursorSelection ? cursor.advance(player) : cursor.start(route, player);
@@ -88,6 +102,36 @@ public class RcPathRouter
 		}
 		path.addAll(route.subList(from, route.size()));
 		return path.size() < 2 ? Collections.emptyList() : path;
+	}
+
+	/**
+	 * The line inside the mine to the runestone to mine next, e.g. across to the other one when the
+	 * first depletes. No Leg runs between the runestones, so this is a short scene search; a failed
+	 * search draws a straight line. The search runs again only when the player or the runestone moves.
+	 *
+	 * @param runestone the runestone to mine, or null for none (mining now, or both depleted)
+	 * @param search    finds a walking path from the first tile to the second, or an empty list
+	 */
+	List<WorldPoint> insideMine(
+		WorldPoint player,
+		WorldPoint runestone,
+		boolean showPath,
+		BiFunction<WorldPoint, WorldPoint, List<WorldPoint>> search)
+	{
+		reset();
+		if (!showPath || player == null || runestone == null || player.distanceTo(runestone) <= AT_TARGET_TILES)
+		{
+			minePath = Collections.emptyList();
+			return minePath;
+		}
+		if (!player.equals(minePlayer) || !runestone.equals(mineRunestone))
+		{
+			List<WorldPoint> found = search.apply(player, runestone);
+			minePath = found.size() < 2 ? straightTo(player, runestone, true) : found;
+			minePlayer = player;
+			mineRunestone = runestone;
+		}
+		return minePath;
 	}
 
 	/** A straight line from the player to {@code target}; empty with the display off or within a tile of it. */
