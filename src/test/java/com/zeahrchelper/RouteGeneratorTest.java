@@ -1,8 +1,10 @@
 package com.zeahrchelper;
 
 import java.util.List;
+import java.util.Set;
 import net.runelite.api.coords.WorldPoint;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
@@ -65,8 +67,66 @@ public class RouteGeneratorTest
 	}
 
 	@Test
+	public void everyShortcutALegTakesShortensItsWalk()
+	{
+		for (Leg leg : Leg.values())
+		{
+			for (AgilityTier tier : AgilityTier.values())
+			{
+				int steps = generator.route(leg, tier).size();
+				for (Leg.Stop stop : leg.getStops())
+				{
+					if (stop.getShortcut() == null || !stop.usedOn(tier))
+					{
+						continue;
+					}
+					int walked = generator.route(leg, tier, Set.of(stop.getShortcut())).size();
+					assertTrue(leg + " on " + tier + ": " + stop.getShortcut() + " gives " + steps
+						+ " tiles, walking past it " + walked, steps < walked);
+				}
+			}
+		}
+	}
+
+	@Test
+	public void belowAShortcutsTierTheRouteWalksPastIt()
+	{
+		List<WorldPoint> tier1 = generator.route(Leg.SOUL_TO_MINE_SOUTH, AgilityTier.TIER_1);
+		List<WorldPoint> tier2 = generator.route(Leg.SOUL_TO_MINE_SOUTH, AgilityTier.TIER_2);
+
+		assertFalse(containsHop(tier1, AgilityShortcut.BOULDER_49.getFrom(), AgilityShortcut.BOULDER_49.getTo()));
+		assertTrue(containsHop(tier2, AgilityShortcut.BOULDER_49.getFrom(), AgilityShortcut.BOULDER_49.getTo()));
+	}
+
+	@Test
+	public void aShortcutTakenUntilAnotherIsReplacedOnItsTier()
+	{
+		AgilityShortcut east = AgilityShortcut.EAST_52;
+		AgilityShortcut north = AgilityShortcut.NORTH_69;
+		List<WorldPoint> tier3 = generator.route(Leg.SOUL_TO_MINE_SOUTH, AgilityTier.TIER_3);
+		List<WorldPoint> tier4 = generator.route(Leg.SOUL_TO_MINE_SOUTH, AgilityTier.TIER_4);
+
+		assertTrue(containsHop(tier3, east.getTo(), east.getFrom()));
+		assertFalse(containsHop(tier4, east.getTo(), east.getFrom()));
+		assertTrue(containsHop(tier4, north.getTo(), north.getFrom()));
+	}
+
+	private static boolean containsHop(List<WorldPoint> tiles, WorldPoint from, WorldPoint to)
+	{
+		for (int i = 1; i < tiles.size(); i++)
+		{
+			if (tiles.get(i - 1).equals(from) && tiles.get(i).equals(to))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	@Test
 	public void sameInputGivesTheSameRoute()
 	{
-		assertEquals(generator.route(Leg.DARK_TO_BLOOD), new RouteGenerator(COLLISION).route(Leg.DARK_TO_BLOOD));
+		assertEquals(generator.route(Leg.SOUL_TO_MINE_SOUTH, AgilityTier.TIER_5),
+			new RouteGenerator(COLLISION).route(Leg.SOUL_TO_MINE_SOUTH, AgilityTier.TIER_5));
 	}
 }

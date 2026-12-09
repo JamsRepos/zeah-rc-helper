@@ -5,11 +5,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import net.runelite.api.coords.WorldPoint;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -40,7 +42,7 @@ public class RouteResourceTest
 	{
 		for (Leg leg : Leg.values())
 		{
-			for (WorldPoint waypoint : leg.getWaypoints())
+			for (WorldPoint waypoint : leg.waypoints())
 			{
 				assertTrue(leg + " waypoint " + waypoint + " is not walkable", COLLISION.isWalkable(waypoint));
 			}
@@ -48,22 +50,58 @@ public class RouteResourceTest
 	}
 
 	@Test
-	public void resourceHoldsOneWalkingRoutePerLeg()
+	public void everyLegCoversAgility1To99InTierRangesWithNoGapsOrOverlaps()
 	{
 		RouteFile file = parse();
 		assertEquals(RouteGenerator.SOURCE, file.source);
 
-		Map<Leg, Integer> counts = new EnumMap<>(Leg.class);
-		for (RouteEntry entry : file.routes)
-		{
-			counts.merge(Leg.valueOf(entry.leg), 1, Integer::sum);
-			assertEquals(1, entry.minAgility);
-			assertEquals(99, entry.maxAgility);
-		}
+		Map<Leg, List<RouteEntry>> byLeg = byLeg(file);
 		for (Leg leg : Leg.values())
 		{
-			assertEquals(leg + " routes", Integer.valueOf(1), counts.get(leg));
+			List<RouteEntry> entries = byLeg.get(leg);
+			assertNotNull(leg + " has no routes", entries);
+			int next = 1;
+			for (RouteEntry entry : entries)
+			{
+				assertEquals(leg + " entry starts where the last ended", next, entry.minAgility);
+				assertEquals(leg + " entry starts on a tier", entry.minAgility,
+					AgilityTier.of(entry.minAgility).getMinAgility());
+				assertEquals(leg + " entry ends on a tier", entry.maxAgility,
+					AgilityTier.of(entry.maxAgility).getMaxAgility());
+				next = entry.maxAgility + 1;
+			}
+			assertEquals(leg + " covers up to 99", 100, next);
 		}
+	}
+
+	@Test
+	public void neighbouringTiersWithTheSameRouteShareOneEntry()
+	{
+		for (Map.Entry<Leg, List<RouteEntry>> leg : byLeg(parse()).entrySet())
+		{
+			List<RouteEntry> entries = leg.getValue();
+			for (int i = 1; i < entries.size(); i++)
+			{
+				assertFalse(leg.getKey() + " entries " + (i - 1) + " and " + i + " are the same Route",
+					Arrays.equals(entries.get(i - 1).tiles, entries.get(i).tiles));
+			}
+		}
+	}
+
+	@Test
+	public void routesTakeShortcutsOnlyFromTheirTier()
+	{
+		// Agility 1-48 never hops; Soul's return hops the boulder from 49 on.
+		for (RouteEntry entry : parse().routes)
+		{
+			if (entry.minAgility == 1)
+			{
+				assertTrue(entry.leg + " tier 1 hops", isAllWalking(entry.points()));
+			}
+		}
+		RouteEntry soul = byLeg(parse()).get(Leg.SOUL_TO_MINE_SOUTH).get(1);
+		assertEquals(49, soul.minAgility);
+		assertFalse(isAllWalking(soul.points()));
 	}
 
 	@Test
@@ -80,13 +118,43 @@ public class RouteResourceTest
 			{
 				WorldPoint from = tiles.get(i - 1);
 				WorldPoint to = tiles.get(i);
-				int dx = to.getX() - from.getX();
-				int dy = to.getY() - from.getY();
-				boolean oneStep = Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && (dx != 0 || dy != 0);
-				assertTrue(leg + " step " + from + " -> " + to + " is not one walkable step",
-					oneStep && COLLISION.canStep(from, dx, dy));
+				boolean hop = leg.hops(from, to, AgilityTier.of(entry.minAgility))
+					&& leg.hops(from, to, AgilityTier.of(entry.maxAgility));
+				assertTrue(leg + " " + entry.minAgility + "-" + entry.maxAgility + " step " + from + " -> " + to
+					+ " is neither one walkable step nor a hop the Leg names on that tier",
+					isWalkableStep(from, to) || hop);
 			}
 		}
+	}
+
+	private static boolean isAllWalking(List<WorldPoint> tiles)
+	{
+		for (int i = 1; i < tiles.size(); i++)
+		{
+			if (!isWalkableStep(tiles.get(i - 1), tiles.get(i)))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static boolean isWalkableStep(WorldPoint from, WorldPoint to)
+	{
+		int dx = to.getX() - from.getX();
+		int dy = to.getY() - from.getY();
+		boolean oneStep = Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && (dx != 0 || dy != 0);
+		return oneStep && COLLISION.canStep(from, dx, dy);
+	}
+
+	private static Map<Leg, List<RouteEntry>> byLeg(RouteFile file)
+	{
+		Map<Leg, List<RouteEntry>> byLeg = new EnumMap<>(Leg.class);
+		for (RouteEntry entry : file.routes)
+		{
+			byLeg.computeIfAbsent(Leg.valueOf(entry.leg), k -> new ArrayList<>()).add(entry);
+		}
+		return byLeg;
 	}
 
 	@Test
