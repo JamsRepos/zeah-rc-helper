@@ -1,7 +1,5 @@
 package com.zeahrchelper;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -9,9 +7,6 @@ import java.util.regex.Pattern;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import lombok.Getter;
-import net.runelite.api.Client;
-import net.runelite.api.Player;
-import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.client.config.ConfigManager;
@@ -32,7 +27,6 @@ public class ReminderService
 	private static final String ITEM_CHARGE_GROUP = "itemCharge";
 	private static final String ITEM_CHARGE_BLOOD_ESSENCE = "bloodEssence";
 
-	private final Client client;
 	private final ZeahRcHelperConfig config;
 	private final ConfigManager configManager;
 
@@ -42,16 +36,9 @@ public class ReminderService
 	@Getter
 	private Integer bloodEssenceCharges;
 
-	@Getter
-	private boolean idle;
-
-	private Instant lastMoveAt = Instant.now();
-	private WorldPoint lastTile;
-
 	@Inject
-	ReminderService(Client client, ZeahRcHelperConfig config, ConfigManager configManager)
+	ReminderService(ZeahRcHelperConfig config, ConfigManager configManager)
 	{
-		this.client = client;
 		this.config = config;
 		this.configManager = configManager;
 	}
@@ -60,9 +47,6 @@ public class ReminderService
 	{
 		warnings.clear();
 		bloodEssenceCharges = null;
-		idle = false;
-		lastMoveAt = Instant.now();
-		lastTile = null;
 	}
 
 	public void onChatMessage(ChatMessage event)
@@ -100,14 +84,12 @@ public class ReminderService
 	public void update(InventorySnapshot inv, RcMode mode, boolean inArea)
 	{
 		warnings.clear();
-		idle = false;
 
 		if (!inArea || inv == null)
 		{
 			return;
 		}
 
-		updateIdle();
 		syncBloodEssenceCharges(inv);
 
 		if (inv.isHasFragments() && !inv.isFragmentsKnown())
@@ -224,41 +206,4 @@ public class ReminderService
 		}
 	}
 
-	private void updateIdle()
-	{
-		if (client.getLocalPlayer() == null)
-		{
-			return;
-		}
-
-		// Standing still while mining or chiseling is not idle.
-		if (isBusy())
-		{
-			lastTile = client.getLocalPlayer().getWorldLocation();
-			lastMoveAt = Instant.now();
-			idle = false;
-			return;
-		}
-
-		WorldPoint now = client.getLocalPlayer().getWorldLocation();
-		if (lastTile == null || now == null || lastTile.distanceTo(now) > 0)
-		{
-			lastTile = now;
-			lastMoveAt = Instant.now();
-			idle = false;
-			return;
-		}
-		idle = Duration.between(lastMoveAt, Instant.now()).getSeconds() >= config.idleReminderSeconds();
-	}
-
-	private boolean isBusy()
-	{
-		Player player = client.getLocalPlayer();
-		if (player == null)
-		{
-			return false;
-		}
-		return player.getAnimation() != -1
-			|| player.getPoseAnimation() != player.getIdlePoseAnimation();
-	}
 }

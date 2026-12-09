@@ -1,6 +1,6 @@
 package com.zeahrchelper.overlay;
 
-import com.zeahrchelper.ReminderService;
+import com.zeahrchelper.IdleDetector;
 import com.zeahrchelper.ZeahRcHelperConfig;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -17,22 +17,22 @@ public class IdleTintOverlay extends Overlay
 
 	private final Client client;
 	private final ZeahRcHelperConfig config;
-	private final ReminderService reminderService;
+	private final IdleDetector idleDetector;
 
 	@Inject
-	private IdleTintOverlay(Client client, ZeahRcHelperConfig config, ReminderService reminderService)
+	private IdleTintOverlay(Client client, ZeahRcHelperConfig config, IdleDetector idleDetector)
 	{
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(OverlayLayer.ALWAYS_ON_TOP);
 		this.client = client;
 		this.config = config;
-		this.reminderService = reminderService;
+		this.idleDetector = idleDetector;
 	}
 
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
-		if (!config.idleFlash() || !reminderService.isIdle())
+		if (!config.idleFlash() || !idleDetector.isIdle())
 		{
 			return null;
 		}

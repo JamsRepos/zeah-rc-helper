@@ -156,6 +156,13 @@ public class SceneTracker
 		return mineableFromVarbits(false);
 	}
 
+	/** True when the player stands within mining reach of the runestone that a varbit belongs to. */
+	public boolean isBesideRunestone(int runestoneVarbitId, WorldPoint loc)
+	{
+		TileObject stone = runestoneVarbitId == VarbitID.ARCEUUS_RUNESTONE_1 ? runestoneNorth : runestoneSouth;
+		return distanceTo(stone, loc) <= RUNESTONE_NEAR_TILES;
+	}
+
 	public TileObject chooseRunestone()
 	{
 		Player player = client.getLocalPlayer();

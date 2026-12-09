@@ -8,8 +8,12 @@ import com.zeahrchelper.overlay.PathMinimapOverlay;
 import com.zeahrchelper.overlay.StatusOverlay;
 import javax.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.Client;
+import net.runelite.api.Constants;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuAction;
+import net.runelite.api.Player;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.DecorativeObjectDespawned;
 import net.runelite.api.events.DecorativeObjectSpawned;
@@ -27,6 +31,7 @@ import net.runelite.api.events.WallObjectSpawned;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarbitID;
+import net.runelite.client.Notifier;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
@@ -79,6 +84,25 @@ public class ZeahRcHelperPlugin extends Plugin
 	@Inject
 	private ShortestPathBridge shortestPathBridge;
 
+	@Inject
+	private Client client;
+
+	@Inject
+	private ZeahRcHelperConfig config;
+
+	@Inject
+	private Notifier notifier;
+
+	@Inject
+	private IdleDetector idleDetector;
+
+	/** Last tick's inventory and tile, for the Idle observation. */
+	private InventorySnapshot lastSnapshot;
+	private WorldPoint lastTile;
+	private boolean lastWorking;
+	/** The runestone the player was mining went depleted since the last tick. */
+	private boolean runestoneDepleted;
+
 	@Override
 	protected void startUp()
 	{
@@ -88,6 +112,7 @@ public class ZeahRcHelperPlugin extends Plugin
 		inventoryChecker.reset();
 		sceneTracker.reset();
 		sceneTracker.scanScene();
+		resetIdle();
 		overlayManager.add(nextClickOverlay);
 		overlayManager.add(pathMinimapOverlay);
 		overlayManager.add(statusOverlay);
@@ -108,6 +133,7 @@ public class ZeahRcHelperPlugin extends Plugin
 		reminderService.reset();
 		sceneTracker.reset();
 		shortestPathBridge.clear();
+		resetIdle();
 	}
 
 	@Subscribe
@@ -129,6 +155,52 @@ public class ZeahRcHelperPlugin extends Plugin
 	public void onGameTick(GameTick tick)
 	{
 		rotationHelper.update();
+		observeIdle();
+	}
+
+	/** Runs after the rotation update, so the step label is the step to do next. */
+	private void observeIdle()
+	{
+		Player player = client.getLocalPlayer();
+		WorldPoint tile = player == null ? null : player.getWorldLocation();
+		InventorySnapshot snapshot = rotationHelper.getSnapshot();
+		RotationStep step = rotationHelper.getCurrentAction().getStep();
+
+		boolean animating = player != null
+			&& (player.getAnimation() != -1 || player.getPoseAnimation() != player.getIdlePoseAnimation());
+		IdleDetector.Outcome outcome = idleDetector.observe(IdleDetector.Observation.builder()
+			.previous(lastSnapshot)
+			.current(snapshot)
+			.runestoneDepleted(runestoneDepleted)
+			.moved(tile != null && lastTile != null && !tile.equals(lastTile))
+			.animating(animating)
+			.inArea(ZeahRcArea.isInArceuusRc(client))
+			.stepLabel(step == RotationStep.IDLE ? null : step.getLabel())
+			.nowMillis(System.currentTimeMillis())
+			.graceDelayMillis(config.idleReminderSeconds() * 1000L)
+			.millisSinceInput((long) Math.min(client.getMouseIdleTicks(), client.getKeyboardIdleTicks())
+				* Constants.CLIENT_TICK_LENGTH)
+			.repeatIntervalMillis(config.notificationRepeatSeconds() * 1000L)
+			.build());
+
+		lastSnapshot = snapshot;
+		lastTile = tile;
+		// A real animation, not just the walking pose: the player was working something, e.g. mining.
+		lastWorking = player != null && player.getAnimation() != -1;
+		runestoneDepleted = false;
+		if (outcome.getAlert() != null)
+		{
+			notifier.notify(config.idleNotification(), outcome.getAlert());
+		}
+	}
+
+	private void resetIdle()
+	{
+		idleDetector.reset();
+		lastSnapshot = null;
+		lastTile = null;
+		lastWorking = false;
+		runestoneDepleted = false;
 	}
 
 	@Subscribe
@@ -205,6 +277,14 @@ public class ZeahRcHelperPlugin extends Plugin
 		int id = event.getVarbitId();
 		if (id == VarbitID.ARCEUUS_RUNESTONE_1 || id == VarbitID.ARCEUUS_RUNESTONE_2)
 		{
+			// Only the stone the player was mining: beside it and working on the last tick. lastTile
+			// is null until the first tick after login or a hop, so the varbits arriving then
+			// don't count as the stone depleting now.
+			if (event.getValue() != 0 && lastWorking && lastTile != null
+				&& sceneTracker.isBesideRunestone(id, lastTile))
+			{
+				runestoneDepleted = true;
+			}
 			rotationHelper.update();
 		}
 	}
@@ -232,6 +312,11 @@ public class ZeahRcHelperPlugin extends Plugin
 		{
 			sceneTracker.reset();
 		}
+		else if (event.getGameState() == GameState.HOPPING)
+		{
+			// No ticks run during a hop, so the Idle timers would be stale on the new world.
+			resetIdle();
+		}
 		else if (event.getGameState() == GameState.LOGGED_IN)
 		{
 			sceneTracker.scanScene();
@@ -244,6 +329,7 @@ public class ZeahRcHelperPlugin extends Plugin
 			inventoryChecker.reset();
 			sceneTracker.reset();
 			shortestPathBridge.clear();
+			resetIdle();
 		}
 	}
 
