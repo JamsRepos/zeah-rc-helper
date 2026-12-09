@@ -23,3 +23,27 @@ _Avoid_: Chiselling session
 **Fragment stack full**:
 The Fragment count has reached the craft-readiness threshold, regardless of whether any Dark Blocks remain unchiselled. Distinct from Inventory full (all inventory slots occupied) — a different condition that happens to share the word "full".
 _Avoid_: Full (bare), Maxed
+
+**Resume**:
+Re-establishing where in the Trip the player is after the plugin has lost its memory of it (logout, client restart, plugin toggle), so the next instruction matches the Trip's true position — e.g. after venerating the Second Load, Resume must point to the altar, not the mine.
+_Avoid_: Continuation, Recovery
+
+**Leg**:
+One walk of the Trip between two of its fixed places: a runestone, the Dark Altar, or the Blood or Soul Altar. Each Leg has fixed waypoints and a set of Agility shortcuts it may use.
+_Avoid_: Segment, Stage
+
+**Route**:
+The fixed, tile-by-tile line the plugin draws for one Leg at one Agility tier. It is the same on every Trip and is never searched for while playing.
+_Avoid_: Path (for the fixed line)
+
+**One-click**:
+The state in which the Blood Altar is loaded while the player stands beside the Dark Altar, so it can be clicked from there without first walking the Leg to it. Lost when the loaded area shifts away from the Blood Altar; a relog beside the Dark Altar restores it.
+_Avoid_: Altar shortcut, Long-click
+
+**Join**:
+The short, live-computed line from the player's tile onto the nearest point ahead on the Route.
+_Avoid_: Connector, Lead-in
+
+**Idle**:
+The player is waiting on their own next click: the current step has finished (Load full, runestone depleted, Venerate done, Chisel run done, runes crafted, or a walk ended) and the next one has not been started. Not the same as standing still: mining or chiselling in place is not Idle.
+_Avoid_: AFK, Standing still
