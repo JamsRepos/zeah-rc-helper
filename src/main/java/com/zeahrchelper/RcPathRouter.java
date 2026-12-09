@@ -76,11 +76,11 @@ public class RcPathRouter
 		}
 		else if (useSoulApproach(step, start, mode, atMine))
 		{
-			path = waypointApproachPath(worldView, start, end, ZeahRcArea.SOUL_APPROACH);
+			path = waypointApproachPath(worldView, start, end, Leg.DARK_TO_SOUL.shapingPoints());
 		}
 		else if (useBloodApproach(step, start, mode))
 		{
-			path = waypointApproachPath(worldView, start, end, ZeahRcArea.BLOOD_APPROACH);
+			path = waypointApproachPath(worldView, start, end, Leg.DARK_TO_BLOOD.shapingPoints());
 		}
 		else if (keepBloodAltarLoaded && useDarkApproach(step, start, mode))
 		{

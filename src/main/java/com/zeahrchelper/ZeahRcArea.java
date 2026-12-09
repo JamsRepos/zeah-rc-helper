@@ -16,11 +16,19 @@ public final class ZeahRcArea
 	public static final WorldPoint RUNESTONE_NORTH = new WorldPoint(1761, 3873, 0);
 	public static final List<WorldPoint> RUNESTONES = List.of(RUNESTONE_SOUTH, RUNESTONE_NORTH);
 	public static final WorldPoint MINE_STAND = new WorldPoint(1762, 3854, 0);
+	/**
+	 * Stand tile for the north runestone: south of the rock (about 1762..1766 x 3872..3876 in the
+	 * collision data), on the mine-pocket side every Leg arrives from. Kept off the x 1761 column so
+	 * it isn't within 4 tiles of the Dark-side walk along the ridge.
+	 */
+	public static final WorldPoint NORTH_RUNESTONE_STAND = new WorldPoint(1764, 3871, 0);
 	public static final WorldPoint DARK_ALTAR = new WorldPoint(1718, 3882, 0);
 	public static final WorldPoint BLOOD_ALTAR = new WorldPoint(1717, 3829, 0);
 	/** South-west tile of the Blood Altar object's 4x4 footprint, read from the scene in game. */
 	public static final WorldPoint BLOOD_ALTAR_FOOTPRINT_SW = new WorldPoint(1716, 3829, 0);
 	public static final int BLOOD_ALTAR_FOOTPRINT_SIZE = 4;
+	/** Stand tile south of the Blood Altar, where the Dark Altar walk arrives. Picked from the collision data. */
+	public static final WorldPoint BLOOD_ALTAR_STAND = new WorldPoint(1717, 3827, 0);
 	/**
 	 * Where to reach before touching the Dark Altar on a blood trip: four tiles south of it. The
 	 * scene rebuild then fires here and keeps the Blood Altar loaded. Also the nearest tile to the
@@ -28,6 +36,8 @@ public final class ZeahRcArea
 	 */
 	public static final WorldPoint DARK_APPROACH = new WorldPoint(1718, 3878, 0);
 	public static final WorldPoint SOUL_ALTAR = new WorldPoint(1815, 3854, 0);
+	/** Stand tile north of the Soul Altar, where the Dark Altar walk arrives. Picked from the collision data. */
+	public static final WorldPoint SOUL_ALTAR_STAND = new WorldPoint(1815, 3856, 0);
 	/** 73 Agility rock scramble (west, blood altar → mine, one-way). */
 	public static final WorldPoint SHORTCUT = new WorldPoint(1743, 3854, 0);
 	/** 69 Agility northern scramble (mine ↔ Dark Altar). */
@@ -36,33 +46,6 @@ public final class ZeahRcArea
 	public static final WorldPoint EAST_SHORTCUT = new WorldPoint(1771, 3851, 0);
 	/** 49 Agility boulder (soul approach → mine, one-way). */
 	public static final WorldPoint BOULDER_SHORTCUT = new WorldPoint(1775, 3888, 0);
-	/**
-	 * North-east crystal path from the Dark Altar toward the Soul Altar.
-	 * Last tile is where the altar typically comes into the loaded scene.
-	 */
-	public static final List<WorldPoint> SOUL_APPROACH = List.of(
-		new WorldPoint(1725, 3890, 0),
-		new WorldPoint(1741, 3891, 0),
-		new WorldPoint(1758, 3897, 0),
-		new WorldPoint(1786, 3895, 0),
-		new WorldPoint(1796, 3892, 0)
-	);
-	/**
-	 * Dark Altar → Blood Altar walking path (west around the ridge, then south-east to the altar).
-	 * Captured in-game from venerate to altar click.
-	 */
-	public static final List<WorldPoint> BLOOD_APPROACH = List.of(
-		new WorldPoint(1701, 3880, 0),
-		new WorldPoint(1674, 3879, 0),
-		new WorldPoint(1659, 3881, 0),
-		new WorldPoint(1661, 3863, 0),
-		new WorldPoint(1675, 3859, 0),
-		new WorldPoint(1731, 3856, 0),
-		new WorldPoint(1735, 3849, 0),
-		new WorldPoint(1735, 3828, 0),
-		new WorldPoint(1728, 3826, 0),
-		new WorldPoint(1717, 3826, 0)
-	);
 
 	/** Inclusive bounds for the Arceuus RC loop, including the west blood-altar walk. */
 	private static final int AREA_MIN_X = 1650;

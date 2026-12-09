@@ -55,6 +55,15 @@ tasks.register('run', JavaExec) {
 	args "--developer-mode", "--debug"
 }
 
+// Regenerates the committed Route resource from the test-scope collision data. Run by hand after
+// changing a Leg or updating the collision files; the drift test fails until you do.
+tasks.register('generateRoutes', JavaExec) {
+	description = 'Rewrites src/main/resources/com/zeahrchelper/routes.json from the collision data.'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.zeahrchelper.RouteGenerator'
+	args file('src/main/resources/com/zeahrchelper/routes.json').absolutePath
+}
+
 tasks.register('shadowJar', Jar) {
 	dependsOn configurations.testRuntimeClasspath
 	manifest {

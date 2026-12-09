@@ -148,7 +148,7 @@ public class RcPathRouterTest
 	@Test
 	public void bloodCorridorDoesNotSnapBackwardWhileRunningSouth()
 	{
-		List<WorldPoint> corridor = ZeahRcArea.BLOOD_APPROACH;
+		List<WorldPoint> corridor = Leg.DARK_TO_BLOOD.shapingPoints();
 		assertEquals(0, RcPathRouter.firstRemainingWaypoint(ZeahRcArea.DARK_ALTAR, corridor));
 		assertEquals(corridor.indexOf(new WorldPoint(1735, 3828, 0)),
 			RcPathRouter.firstRemainingWaypoint(new WorldPoint(1735, 3840, 0), corridor));
