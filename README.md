@@ -7,7 +7,7 @@ This plugin conflicts with [Easy Arceuus Runecrafting](https://github.com/poi56i
 ## What you see
 
 - **Next click** — the runestone, shortcut, or altar you should click is highlighted.
-- **Path** — a line on the floor and/or minimap to where you are going. Shortcuts you qualify for are used automatically. Choose where it draws (or turn it off) under Path display. Optionally hand the destination to the [Shortest Path](https://runelite.net/plugin-hub/show/shortest-path) plugin under Path source.
+- **Path** — a line on the floor and/or minimap to where you are going. Shortcuts you qualify for are used automatically. Choose where it draws (or turn it off) under Path display.
 - **Blood altar from Dark Altar** — after the second venerate, a filled tile marked **Stand Here** appears south of the Dark Altar; stand on it, then **Click Here** on the Blood Altar. The status panel spells out the same step. Paths to the Dark Altar use that stand tile so the Blood Altar stays loaded.
 - **Fragment count** — the fragment stack in your inventory shows how many you have.
 - **Status panel** — what to do next, plus:
@@ -51,7 +51,6 @@ Everything is on by default except the idle screen tint.
 | Enable helper | Turns the highlights, path, and panel on or off |
 | Highlight next click | Outline on the next object |
 | Path display | Where the path is drawn: floor & minimap, floor only, minimap only, or off |
-| Path source | Plugin lines, or hand the destination to the [Shortest Path](https://runelite.net/plugin-hub/show/shortest-path) plugin coloured by the current step |
 | Show status panel | Step, essence, stats, and reminders |
 | Show stats | Trip and rune counters section on the panel |
 | Trips / Rune counts | Which rows appear in the stats section |

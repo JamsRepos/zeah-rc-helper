@@ -1,7 +1,6 @@
 package com.zeahrchelper;
 
 import java.awt.Color;
-import java.util.Collections;
 import java.util.List;
 import java.util.function.Predicate;
 import javax.inject.Inject;
@@ -29,7 +28,6 @@ public class RotationHelper
 	private final ReminderService reminderService;
 	private final SceneTracker sceneTracker;
 	private final RcPathRouter pathRouter;
-	private final ShortestPathBridge shortestPathBridge;
 
 	@Getter
 	private HelperAction currentAction = HelperAction.idle();
@@ -58,7 +56,6 @@ public class RotationHelper
 		ReminderService reminderService,
 		SceneTracker sceneTracker,
 		RcPathRouter pathRouter,
-		ShortestPathBridge shortestPathBridge,
 		SessionStats sessionStats)
 	{
 		this.client = client;
@@ -67,7 +64,6 @@ public class RotationHelper
 		this.reminderService = reminderService;
 		this.sceneTracker = sceneTracker;
 		this.pathRouter = pathRouter;
-		this.shortestPathBridge = shortestPathBridge;
 		this.sessionStats = sessionStats;
 	}
 
@@ -79,7 +75,6 @@ public class RotationHelper
 		secondLoadReached = false;
 		sessionStats.clearBaselines();
 		pathRouter.reset();
-		shortestPathBridge.clear();
 		inventoryChecker.reset();
 	}
 
@@ -152,7 +147,6 @@ public class RotationHelper
 			currentAction = HelperAction.idle();
 			bloodAltarClickCommitted = false;
 			pathRouter.reset();
-			shortestPathBridge.clear();
 			snapshot = inventoryChecker.scan();
 			sessionStats.noteRuneInventory(
 				snapshot.getBloodRunes(), snapshot.getSoulRunes(), snapshot.isHasFragments());
@@ -169,7 +163,6 @@ public class RotationHelper
 		{
 			currentAction = HelperAction.idle();
 			pathRouter.reset();
-			shortestPathBridge.clear();
 			sessionStats.noteRuneInventory(
 				snapshot.getBloodRunes(), snapshot.getSoulRunes(), snapshot.isHasFragments());
 			sessionStats.onGameTick();
@@ -224,9 +217,7 @@ public class RotationHelper
 		}
 
 		TileObject destination = destinationObject(step, altarReach);
-		WorldPoint end = pathEnd(destination, step, start, altarReach);
-		Color color = colorFor(step);
-		boolean ownPath = !config.pathDisplay().isOff() && !shortestPathBridge.isDriving();
+		boolean ownPath = !config.pathDisplay().isOff();
 		// The loose atMine also covers the Dark Altar side of the ridge, where a mining step (e.g.
 		// after finishing the chisel early) still needs the Route over the scramble.
 		boolean inMinePocket = ZeahRcArea.isInMinePocket(start);
@@ -246,7 +237,7 @@ public class RotationHelper
 				start,
 				destination == null ? null : destination.getWorldLocation(),
 				ownPath,
-				(from, to) -> Pathfinder.find(worldView, from, to, Collections.emptyList()));
+				(from, to) -> joinSearch.find(from, to, List.of()));
 		}
 		else
 		{
@@ -262,14 +253,13 @@ public class RotationHelper
 				joinSearch);
 		}
 		RcPathRouter.ClickTarget click = nextClick(step, destination, path, start, inMinePocket, altarReach);
-		shortestPathBridge.update(shortestPathTarget(end, step, altarReach), color);
 		currentAction = new HelperAction(
 			step,
 			detailFor(step, altarReach),
 			path,
 			click.getObject(),
 			click.getTile(),
-			color,
+			colorFor(step),
 			worldHintFor(altarReach));
 	}
 
@@ -299,40 +289,6 @@ public class RotationHelper
 			return RcPathRouter.ClickTarget.of(null, ZeahRcArea.DARK_APPROACH);
 		}
 		return pathRouter.nextClick(step, destination, path, start, inMinePocket);
-	}
-
-	/**
-	 * Shortest Path targets must be walkable. Object SW tiles (runestones, altars) are often
-	 * collision-blocked, which makes SP report "Destination could not be reached".
-	 */
-	private WorldPoint shortestPathTarget(WorldPoint end, RotationStep step, BloodAltarReach.State altarReach)
-	{
-		if (altarReach == BloodAltarReach.State.STAND_THEN_CLICK)
-		{
-			return ZeahRcArea.DARK_APPROACH;
-		}
-		if (end == null)
-		{
-			return null;
-		}
-		switch (step)
-		{
-			case MINE_FIRST:
-			case MINE_SECOND:
-			case CHISEL_AND_RETURN:
-			case RETURN_TO_MINE:
-				return ZeahRcArea.MINE_STAND;
-			case GO_DARK_FIRST:
-			case GO_DARK_SECOND:
-				return ZeahRcArea.DARK_ALTAR;
-			case GO_ALTAR:
-			case CRAFT_FRAGMENTS:
-			case CRAFT_REMAINING:
-			case CHISEL_AT_ALTAR:
-				return resolvedMode == RcMode.SOUL ? ZeahRcArea.SOUL_ALTAR : ZeahRcArea.BLOOD_ALTAR;
-			default:
-				return end;
-		}
 	}
 
 	private TileObject destinationObject(RotationStep step, BloodAltarReach.State altarReach)
@@ -370,52 +326,6 @@ public class RotationHelper
 					}
 				}
 				return sceneTracker.chooseRunestone();
-			default:
-				return null;
-		}
-	}
-
-	private WorldPoint pathEnd(
-		TileObject destination,
-		RotationStep step,
-		WorldPoint start,
-		BloodAltarReach.State altarReach)
-	{
-		if (altarReach == BloodAltarReach.State.STAND_THEN_CLICK)
-		{
-			return ZeahRcArea.DARK_APPROACH;
-		}
-		if (destination != null)
-		{
-			return destination.getWorldLocation();
-		}
-		// Only mining steps clear the path on loose isAtMine. Chisel/return must keep pathing
-		// after the west-73 landing (inside the mine radius but still short of the stones).
-		if (sceneTracker.isAtMine(start)
-			&& (step == RotationStep.MINE_FIRST || step == RotationStep.MINE_SECOND))
-		{
-			return null;
-		}
-		return fallbackTile(step);
-	}
-
-	private WorldPoint fallbackTile(RotationStep step)
-	{
-		switch (step)
-		{
-			case MINE_FIRST:
-			case MINE_SECOND:
-			case CHISEL_AND_RETURN:
-			case RETURN_TO_MINE:
-				return ZeahRcArea.MINE_STAND;
-			case GO_DARK_FIRST:
-			case GO_DARK_SECOND:
-				return ZeahRcArea.DARK_ALTAR;
-			case GO_ALTAR:
-			case CRAFT_FRAGMENTS:
-			case CRAFT_REMAINING:
-			case CHISEL_AT_ALTAR:
-				return resolvedMode == RcMode.SOUL ? ZeahRcArea.SOUL_ALTAR : ZeahRcArea.BLOOD_ALTAR;
 			default:
 				return null;
 		}

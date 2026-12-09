@@ -34,7 +34,6 @@ import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.Notifier;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
-import net.runelite.client.events.ConfigChanged;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.overlay.OverlayManager;
@@ -80,9 +79,6 @@ public class ZeahRcHelperPlugin extends Plugin
 
 	@Inject
 	private PathDisplayMigration pathDisplayMigration;
-
-	@Inject
-	private ShortestPathBridge shortestPathBridge;
 
 	@Inject
 	private RouteCatalogue routeCatalogue;
@@ -136,23 +132,7 @@ public class ZeahRcHelperPlugin extends Plugin
 		rotationHelper.reset();
 		reminderService.reset();
 		sceneTracker.reset();
-		shortestPathBridge.clear();
 		resetIdle();
-	}
-
-	@Subscribe
-	public void onConfigChanged(ConfigChanged event)
-	{
-		if (!ZeahRcHelperConfig.GROUP.equals(event.getGroup()))
-		{
-			return;
-		}
-		String key = event.getKey();
-		if (ZeahRcHelperConfig.PATH_DISPLAY_KEY.equals(key)
-			|| ZeahRcHelperConfig.PATH_PROVIDER_KEY.equals(key))
-		{
-			shortestPathBridge.clear();
-		}
 	}
 
 	@Subscribe
@@ -332,7 +312,6 @@ public class ZeahRcHelperPlugin extends Plugin
 			reminderService.reset();
 			inventoryChecker.reset();
 			sceneTracker.reset();
-			shortestPathBridge.clear();
 			resetIdle();
 		}
 	}
