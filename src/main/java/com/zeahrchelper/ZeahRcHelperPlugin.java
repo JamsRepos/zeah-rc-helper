@@ -8,8 +8,11 @@ import com.zeahrchelper.overlay.PathMinimapOverlay;
 import com.zeahrchelper.overlay.StatusOverlay;
 import javax.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuAction;
+import net.runelite.api.Player;
+import net.runelite.api.coords.WorldPoint;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.DecorativeObjectDespawned;
 import net.runelite.api.events.DecorativeObjectSpawned;
@@ -27,6 +30,7 @@ import net.runelite.api.events.WallObjectSpawned;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarbitID;
+import net.runelite.client.Notifier;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
@@ -79,6 +83,20 @@ public class ZeahRcHelperPlugin extends Plugin
 	@Inject
 	private ShortestPathBridge shortestPathBridge;
 
+	@Inject
+	private Client client;
+
+	@Inject
+	private ZeahRcHelperConfig config;
+
+	@Inject
+	private Notifier notifier;
+
+	private final IdleDetector idleDetector = new IdleDetector();
+	/** Last tick's inventory and tile, for the Idle observation. */
+	private InventorySnapshot lastSnapshot;
+	private WorldPoint lastTile;
+
 	@Override
 	protected void startUp()
 	{
@@ -88,6 +106,7 @@ public class ZeahRcHelperPlugin extends Plugin
 		inventoryChecker.reset();
 		sceneTracker.reset();
 		sceneTracker.scanScene();
+		resetIdle();
 		overlayManager.add(nextClickOverlay);
 		overlayManager.add(pathMinimapOverlay);
 		overlayManager.add(statusOverlay);
@@ -108,6 +127,7 @@ public class ZeahRcHelperPlugin extends Plugin
 		reminderService.reset();
 		sceneTracker.reset();
 		shortestPathBridge.clear();
+		resetIdle();
 	}
 
 	@Subscribe
@@ -129,6 +149,40 @@ public class ZeahRcHelperPlugin extends Plugin
 	public void onGameTick(GameTick tick)
 	{
 		rotationHelper.update();
+		observeIdle();
+	}
+
+	/** Runs after the rotation update, so the step label is the step to do next. */
+	private void observeIdle()
+	{
+		Player player = client.getLocalPlayer();
+		WorldPoint tile = player == null ? null : player.getWorldLocation();
+		InventorySnapshot snapshot = rotationHelper.getSnapshot();
+		RotationStep step = rotationHelper.getCurrentAction().getStep();
+
+		IdleDetector.Outcome outcome = idleDetector.observe(IdleDetector.Observation.builder()
+			.previous(lastSnapshot)
+			.current(snapshot)
+			.moved(tile != null && lastTile != null && !tile.equals(lastTile))
+			.animating(player != null
+				&& (player.getAnimation() != -1 || player.getPoseAnimation() != player.getIdlePoseAnimation()))
+			.inArea(ZeahRcArea.isInArceuusRc(client))
+			.stepLabel(step == RotationStep.IDLE ? null : step.getLabel())
+			.build());
+
+		lastSnapshot = snapshot;
+		lastTile = tile;
+		if (outcome.getAlert() != null)
+		{
+			notifier.notify(config.idleNotification(), outcome.getAlert());
+		}
+	}
+
+	private void resetIdle()
+	{
+		idleDetector.reset();
+		lastSnapshot = null;
+		lastTile = null;
 	}
 
 	@Subscribe
@@ -244,6 +298,7 @@ public class ZeahRcHelperPlugin extends Plugin
 			inventoryChecker.reset();
 			sceneTracker.reset();
 			shortestPathBridge.clear();
+			resetIdle();
 		}
 	}
 

@@ -4,6 +4,7 @@ import net.runelite.client.config.Config;
 import net.runelite.client.config.ConfigGroup;
 import net.runelite.client.config.ConfigItem;
 import net.runelite.client.config.ConfigSection;
+import net.runelite.client.config.Notification;
 import net.runelite.client.config.Range;
 
 @ConfigGroup(ZeahRcHelperConfig.GROUP)
@@ -207,13 +208,25 @@ public interface ZeahRcHelperConfig extends Config
 		return 100;
 	}
 
+	@ConfigItem(
+		keyName = "idleNotification",
+		name = "Idle notification",
+		description = "Notify you when the game is waiting on your next click, naming the next step",
+		section = reminderSection,
+		position = 4
+	)
+	default Notification idleNotification()
+	{
+		return Notification.ON;
+	}
+
 	@Range(min = 3, max = 120)
 	@ConfigItem(
 		keyName = "idleReminderSeconds",
 		name = "Idle reminder (seconds)",
 		description = "Warn if you stand still in the Arceuus RC area this long",
 		section = reminderSection,
-		position = 4
+		position = 5
 	)
 	default int idleReminderSeconds()
 	{
@@ -225,7 +238,7 @@ public interface ZeahRcHelperConfig extends Config
 		name = "Idle screen tint",
 		description = "Gently tint the screen when idle. Off by default.",
 		section = reminderSection,
-		position = 5
+		position = 6
 	)
 	default boolean idleFlash()
 	{
