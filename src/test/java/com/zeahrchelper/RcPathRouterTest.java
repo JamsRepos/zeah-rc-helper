@@ -1,5 +1,6 @@
 package com.zeahrchelper;
 
+import com.google.gson.Gson;
 import java.util.Arrays;
 import java.util.List;
 import net.runelite.api.coords.WorldPoint;
@@ -11,7 +12,164 @@ import org.junit.Test;
 
 public class RcPathRouterTest
 {
-	private final RcPathRouter router = new RcPathRouter(new SceneTracker(null));
+	private static final RouteCatalogue CATALOGUE = loadedCatalogue();
+
+	private final RcPathRouter router = new RcPathRouter(new SceneTracker(null), CATALOGUE);
+
+	@Test
+	public void onTheRouteThePathIsTheRouteFromTheCursorToTheEnd()
+	{
+		List<WorldPoint> route = CATALOGUE.route(Leg.DARK_TO_BLOOD, 99);
+
+		assertEquals(route, goBlood(route.get(0)));
+		assertEquals(route.subList(10, route.size()), goBlood(route.get(10)));
+	}
+
+	@Test
+	public void offTheRouteAStraightJoinLeadsFromThePlayerToTheCursorTile()
+	{
+		List<WorldPoint> route = CATALOGUE.route(Leg.DARK_TO_BLOOD, 99);
+		goBlood(route.get(0));
+		WorldPoint offRoute = new WorldPoint(route.get(10).getX(), route.get(10).getY() + 3, 0);
+
+		List<WorldPoint> path = goBlood(offRoute);
+
+		assertEquals(offRoute, path.get(0));
+		int k = route.indexOf(path.get(1));
+		assertTrue("the Join leads onto the Route", k >= 0);
+		assertEquals(route.subList(k, route.size()), path.subList(1, path.size()));
+	}
+
+	@Test
+	public void withinOneTileOfTheCursorTileThereIsNoJoin()
+	{
+		List<WorldPoint> route = CATALOGUE.route(Leg.DARK_TO_BLOOD, 99);
+		goBlood(route.get(0));
+		WorldPoint besideRoute = new WorldPoint(route.get(10).getX(), route.get(10).getY() + 1, 0);
+
+		List<WorldPoint> path = goBlood(besideRoute);
+
+		assertTrue("starts on the Route", route.contains(path.get(0)));
+	}
+
+	@Test
+	public void noPathIsDrawnWithThePathDisplayOff()
+	{
+		assertTrue(router.pathTo(ZeahRcArea.DARK_ALTAR, RotationStep.GO_ALTAR, RcMode.BLOOD, null, 99, false, false)
+			.isEmpty());
+	}
+
+	@Test
+	public void noPathIsDrawnForAMiningStepAtTheMine()
+	{
+		WorldPoint nearMine = new WorldPoint(1756, 3856, 0);
+		assertTrue(router.pathTo(nearMine, RotationStep.MINE_FIRST, RcMode.BLOOD, null, 99, true, true).isEmpty());
+		assertTrue(router.pathTo(nearMine, RotationStep.MINE_SECOND, RcMode.BLOOD, null, 99, true, true).isEmpty());
+		// Chisel and return keep their line inside the loose mine radius, e.g. on the west-73 landing.
+		assertFalse(router.pathTo(nearMine, RotationStep.CHISEL_AND_RETURN, RcMode.BLOOD, null, 99, true, true)
+			.isEmpty());
+	}
+
+	@Test
+	public void noPathIsDrawnWithinOneTileOfTheDestination()
+	{
+		assertTrue(router.pathTo(ZeahRcArea.MINE_STAND, RotationStep.RETURN_TO_MINE, RcMode.BLOOD,
+			ZeahRcArea.RUNESTONE_SOUTH, 99, true, true).isEmpty());
+		assertTrue(router.pathTo(ZeahRcArea.DARK_ALTAR, RotationStep.GO_DARK_FIRST, RcMode.BLOOD,
+			null, 99, false, true).isEmpty());
+	}
+
+	@Test
+	public void besideTheNorthRunestoneAcrossTheRidgeTheLineStillLeadsOverTheScramble()
+	{
+		// Chiselling finished early, at the Dark Altar side of the north scramble: one tile from the rock.
+		WorldPoint scrambleTop = AgilityShortcut.NORTH_69.getTo();
+
+		List<WorldPoint> path = router.pathTo(
+			scrambleTop, RotationStep.MINE_SECOND, RcMode.BLOOD, ZeahRcArea.RUNESTONE_NORTH, 69, false, true);
+
+		assertFalse(path.isEmpty());
+		// The next click is the scramble, taken from this side.
+		AgilityShortcut.Hop hop = AgilityShortcut.firstHop(path, scrambleTop);
+		assertEquals(scrambleTop, hop.getFrom());
+		assertEquals(AgilityShortcut.NORTH_69.getFrom(), hop.getTo());
+		assertEquals(scrambleTop, router.nextClick(RotationStep.MINE_SECOND, null, path, scrambleTop, false).getTile());
+	}
+
+	@Test
+	public void anEmptyCatalogueDrawsAStraightLineToTheDestination()
+	{
+		RouteCatalogue empty = new RouteCatalogue(new Gson());
+		empty.load(null);
+		RcPathRouter fallback = new RcPathRouter(new SceneTracker(null), empty);
+
+		assertEquals(List.of(ZeahRcArea.DARK_ALTAR, ZeahRcArea.SOUL_ALTAR),
+			fallback.pathTo(ZeahRcArea.DARK_ALTAR, RotationStep.GO_ALTAR, RcMode.SOUL, null, 99, false, true));
+	}
+
+	@Test
+	public void theNextClickOnADrawnRouteIsItsFirstShortcut()
+	{
+		// From 69, the south mine's walk to the Dark Altar takes the north scramble.
+		List<WorldPoint> path = router.pathTo(
+			ZeahRcArea.MINE_STAND, RotationStep.GO_DARK_FIRST, RcMode.BLOOD, ZeahRcArea.RUNESTONE_SOUTH, 69, false, true);
+
+		RcPathRouter.ClickTarget click = router.nextClick(
+			RotationStep.GO_DARK_FIRST, null, path, ZeahRcArea.MINE_STAND, false);
+
+		assertEquals(AgilityShortcut.NORTH_69.getFrom(), click.getTile());
+	}
+
+	@Test
+	public void theStandThenClickLineIsStraightToTheApproachTile()
+	{
+		assertEquals(List.of(ZeahRcArea.DARK_ALTAR, ZeahRcArea.DARK_APPROACH),
+			router.straightTo(ZeahRcArea.DARK_ALTAR, ZeahRcArea.DARK_APPROACH, true));
+		assertTrue(router.straightTo(ZeahRcArea.DARK_APPROACH, ZeahRcArea.DARK_APPROACH, true).isEmpty());
+		assertTrue(router.straightTo(ZeahRcArea.DARK_ALTAR, ZeahRcArea.DARK_APPROACH, false).isEmpty());
+	}
+
+	@Test
+	public void insideTheMineTheLineToTheOtherRunestoneIsTheSearchedPath()
+	{
+		WorldPoint south = ZeahRcArea.MINE_STAND;
+		List<WorldPoint> searched = List.of(south, new WorldPoint(1755, 3865, 0), ZeahRcArea.RUNESTONE_NORTH);
+
+		assertEquals(searched, router.insideMine(south, ZeahRcArea.RUNESTONE_NORTH, true, (from, to) -> searched));
+	}
+
+	@Test
+	public void insideTheMineAFailedSearchDrawsAStraightLine()
+	{
+		assertEquals(List.of(ZeahRcArea.MINE_STAND, ZeahRcArea.RUNESTONE_NORTH),
+			router.insideMine(ZeahRcArea.MINE_STAND, ZeahRcArea.RUNESTONE_NORTH, true, (from, to) -> List.of()));
+	}
+
+	@Test
+	public void insideTheMineNoLineIsDrawnWithoutARunestoneOrWithTheDisplayOff()
+	{
+		// No runestone: the player is mining, or both are depleted.
+		assertTrue(router.insideMine(ZeahRcArea.MINE_STAND, null, true, (from, to) -> fail()).isEmpty());
+		assertTrue(router.insideMine(ZeahRcArea.MINE_STAND, ZeahRcArea.RUNESTONE_NORTH, false, (from, to) -> fail())
+			.isEmpty());
+	}
+
+	private static List<WorldPoint> fail()
+	{
+		throw new AssertionError("searched when no line should be drawn");
+	}
+
+	private List<WorldPoint> goBlood(WorldPoint player)
+	{
+		return router.pathTo(player, RotationStep.GO_ALTAR, RcMode.BLOOD, null, 99, false, true);
+	}
+
+	private static RouteCatalogue loadedCatalogue()
+	{
+		RouteCatalogue catalogue = new RouteCatalogue(new Gson());
+		catalogue.load();
+		return catalogue;
+	}
 
 	@Test
 	public void nextClickDoesNotInventAShortcutWhenPathHasNoHop()

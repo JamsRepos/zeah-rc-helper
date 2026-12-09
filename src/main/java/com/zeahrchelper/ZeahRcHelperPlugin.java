@@ -85,6 +85,9 @@ public class ZeahRcHelperPlugin extends Plugin
 	private ShortestPathBridge shortestPathBridge;
 
 	@Inject
+	private RouteCatalogue routeCatalogue;
+
+	@Inject
 	private Client client;
 
 	@Inject
@@ -107,6 +110,7 @@ public class ZeahRcHelperPlugin extends Plugin
 	protected void startUp()
 	{
 		pathDisplayMigration.run();
+		routeCatalogue.load();
 		rotationHelper.reset();
 		reminderService.reset();
 		inventoryChecker.reset();
