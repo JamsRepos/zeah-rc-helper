@@ -136,13 +136,6 @@ public enum Leg
 		return tiles;
 	}
 
-	/** The waypoints between the start and the stand tile. */
-	public List<WorldPoint> shapingPoints()
-	{
-		List<WorldPoint> tiles = waypoints();
-		return List.copyOf(tiles.subList(1, tiles.size() - 1));
-	}
-
 	/** Whether this Leg's Route on the tier may hop from {@code from} straight to {@code to}. */
 	public boolean hops(WorldPoint from, WorldPoint to, AgilityTier tier)
 	{

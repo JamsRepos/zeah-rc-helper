@@ -12,7 +12,6 @@ public interface ZeahRcHelperConfig extends Config
 {
 	String GROUP = "zeah-rc-helper";
 	String PATH_DISPLAY_KEY = "pathDisplay";
-	String PATH_PROVIDER_KEY = "pathProvider";
 	/** Replaced by {@link #PATH_DISPLAY_KEY}; still read once by {@link PathDisplayMigration}. */
 	String LEGACY_SHOW_PATH_KEY = "showPath";
 	/** Replaced by {@link #PATH_DISPLAY_KEY}; still read once by {@link PathDisplayMigration}. */
@@ -85,18 +84,6 @@ public interface ZeahRcHelperConfig extends Config
 	default PathDisplay pathDisplay()
 	{
 		return PathDisplay.FLOOR_AND_MINIMAP;
-	}
-
-	@ConfigItem(
-		keyName = PATH_PROVIDER_KEY,
-		name = "Path source",
-		description = "Plugin lines draws this plugin's own path. Shortest Path hands the destination to the Shortest Path plugin instead, coloured by the current step, and falls back to plugin lines when that plugin is not running.",
-		section = helperSection,
-		position = 4
-	)
-	default PathProvider pathProvider()
-	{
-		return PathProvider.PLUGIN;
 	}
 
 	@ConfigItem(

@@ -12,7 +12,8 @@ import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
 
 /**
- * Scene-local A* with optional agility-shortcut transports.
+ * Scene-local A* walking search that may take given Agility shortcut hops: the Join onto a Route,
+ * and the line between the runestones inside the mine.
  */
 final class Pathfinder
 {
@@ -68,11 +69,6 @@ final class Pathfinder
 		}
 
 		LocalPoint endLocal = LocalPoint.fromWorld(worldView, end);
-		if (endLocal == null)
-		{
-			WorldPoint clamped = clampToScene(worldView, start, end);
-			endLocal = clamped == null ? null : LocalPoint.fromWorld(worldView, clamped);
-		}
 		if (endLocal == null)
 		{
 			return Collections.emptyList();
@@ -153,93 +149,6 @@ final class Pathfinder
 		}
 		Collections.reverse(path);
 		return path;
-	}
-
-	/**
-	 * If the goal is outside the loaded scene, walk toward it as far as the scene allows.
-	 */
-	static WorldPoint clampToScene(WorldView worldView, WorldPoint start, WorldPoint end)
-	{
-		if (worldView == null || start == null || end == null)
-		{
-			return null;
-		}
-		if (LocalPoint.fromWorld(worldView, end) != null)
-		{
-			return end;
-		}
-
-		int dx = end.getX() - start.getX();
-		int dy = end.getY() - start.getY();
-		int steps = Math.max(Math.abs(dx), Math.abs(dy));
-		if (steps <= 0)
-		{
-			return null;
-		}
-
-		WorldPoint last = null;
-		for (int i = 1; i <= steps; i++)
-		{
-			WorldPoint point = new WorldPoint(
-				start.getX() + dx * i / steps,
-				start.getY() + dy * i / steps,
-				start.getPlane());
-			if (LocalPoint.fromWorld(worldView, point) == null)
-			{
-				break;
-			}
-			last = point;
-		}
-		return last;
-	}
-
-	static boolean isHop(WorldPoint a, WorldPoint b)
-	{
-		return AgilityShortcut.hopBetween(a, b);
-	}
-
-	static int firstHopIndex(List<WorldPoint> path)
-	{
-		if (path == null || path.size() < 2)
-		{
-			return -1;
-		}
-		for (int i = 0; i < path.size() - 1; i++)
-		{
-			if (AgilityShortcut.hopBetween(path.get(i), path.get(i + 1)))
-			{
-				return i;
-			}
-		}
-		return -1;
-	}
-
-	static List<WorldPoint> simplify(List<WorldPoint> path)
-	{
-		if (path == null || path.size() < 3)
-		{
-			return path == null ? Collections.emptyList() : path;
-		}
-
-		List<WorldPoint> out = new ArrayList<>();
-		out.add(path.get(0));
-		for (int i = 1; i < path.size() - 1; i++)
-		{
-			WorldPoint prev = out.get(out.size() - 1);
-			WorldPoint cur = path.get(i);
-			WorldPoint next = path.get(i + 1);
-			int dx1 = cur.getX() - prev.getX();
-			int dy1 = cur.getY() - prev.getY();
-			int dx2 = next.getX() - cur.getX();
-			int dy2 = next.getY() - cur.getY();
-			if (AgilityShortcut.hopBetween(prev, cur) || AgilityShortcut.hopBetween(cur, next)
-				|| dx1 * dy2 != dy1 * dx2)
-			{
-				out.add(cur);
-			}
-		}
-		out.add(path.get(path.size() - 1));
-		return out;
 	}
 
 	private static Node hopOrigin(Node cur, int ox, int oy, boolean[][] seen, int ex, int ey, int[][] hops)
