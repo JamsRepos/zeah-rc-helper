@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.BiFunction;
+import java.util.function.Predicate;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import lombok.Value;
@@ -13,8 +14,8 @@ import net.runelite.api.coords.WorldPoint;
 
 /**
  * Turns the step into the path to draw: the fixed Route the {@link RouteSelector} picks, from the
- * player's {@link RouteCursor} position to its end, after a straight-line Join from the player when
- * they're off it. Runs once per game tick.
+ * player's {@link RouteCursor} position to its end, after a {@link JoinPolicy Join} from the player
+ * when they're off it. Runs once per game tick.
  */
 @Slf4j
 @Singleton
@@ -25,6 +26,9 @@ public class RcPathRouter
 	private final SceneTracker sceneTracker;
 	private final RouteSelector selector;
 	private final RouteCursor cursor = new RouteCursor();
+	private final JoinPolicy routeJoin = new JoinPolicy();
+	/** The Join to {@link ZeahRcArea#DARK_APPROACH}, drawn alone with no Route. */
+	private final JoinPolicy approachJoin = new JoinPolicy();
 
 	/** The pick the cursor is matched against; a different one is a new Route. */
 	private RouteSelector.Selection cursorSelection;
@@ -41,10 +45,23 @@ public class RcPathRouter
 		this.selector = new RouteSelector(catalogue);
 	}
 
+	/** Finds a walking path in the loaded scene, or an empty list; may take the given hops. */
+	interface JoinSearch
+	{
+		List<WorldPoint> find(WorldPoint from, WorldPoint to, List<Pathfinder.Transport> transports);
+	}
+
 	void reset()
+	{
+		resetRoute();
+		approachJoin.reset();
+	}
+
+	private void resetRoute()
 	{
 		selector.reset();
 		cursorSelection = null;
+		routeJoin.reset();
 	}
 
 	/**
@@ -54,6 +71,8 @@ public class RcPathRouter
 	 * @param runestone    the runestone the step heads for, or null for the south one
 	 * @param baseAgility  the player's base Agility level, never the boosted one
 	 * @param inMinePocket whether the player is inside the mine pocket ({@link ZeahRcArea#isInMinePocket})
+	 * @param inScene      whether a tile is in the loaded scene, so a Join can be searched to it
+	 * @param search       the Join search
 	 */
 	List<WorldPoint> pathTo(
 		WorldPoint player,
@@ -62,19 +81,22 @@ public class RcPathRouter
 		WorldPoint runestone,
 		int baseAgility,
 		boolean inMinePocket,
-		boolean showPath)
+		boolean showPath,
+		Predicate<WorldPoint> inScene,
+		JoinSearch search)
 	{
+		approachJoin.reset();
 		boolean mining = step == RotationStep.MINE_FIRST || step == RotationStep.MINE_SECOND;
 		if (!showPath || player == null || mining && inMinePocket)
 		{
-			reset();
+			resetRoute();
 			return Collections.emptyList();
 		}
 
 		RouteSelector.Selection selection = selector.select(step, mode, runestone, player, baseAgility);
 		if (selection == null)
 		{
-			reset();
+			resetRoute();
 			return Collections.emptyList();
 		}
 		// The north runestone is beside the Dark Altar end of the north scramble, so a runestone
@@ -96,15 +118,43 @@ public class RcPathRouter
 			cursorSelection = selection;
 			return straightTo(player, selection.getDestination(), true);
 		}
-		int from = selection == cursorSelection ? cursor.advance(player) : cursor.start(route, player);
+		int from;
+		if (selection == cursorSelection)
+		{
+			from = cursor.advance(player);
+		}
+		else
+		{
+			routeJoin.reset();
+			from = cursor.start(route, player);
+		}
 		cursorSelection = selection;
 
-		List<WorldPoint> path = new ArrayList<>(route.size() - from + 1);
-		if (player.distanceTo(route.get(from)) > AT_TARGET_TILES)
+		List<Pathfinder.Transport> hops = selection.getLeg().transports(AgilityTier.of(baseAgility));
+		List<WorldPoint> path = routeJoin.path(route, from, player, inScene.test(route.get(from)),
+			(a, b) -> search.find(a, b, hops));
+		return path.size() < 2 ? Collections.emptyList() : path;
+	}
+
+	/**
+	 * Only a Join to {@code target}, with no Route: e.g. to {@link ZeahRcArea#DARK_APPROACH} before
+	 * the Blood Altar click. Empty with the display off or within a tile of the target.
+	 */
+	List<WorldPoint> joinTo(
+		WorldPoint player,
+		WorldPoint target,
+		boolean showPath,
+		Predicate<WorldPoint> inScene,
+		JoinSearch search)
+	{
+		resetRoute();
+		if (!showPath || player == null || target == null)
 		{
-			path.add(player);
+			approachJoin.reset();
+			return Collections.emptyList();
 		}
-		path.addAll(route.subList(from, route.size()));
+		List<WorldPoint> path = approachJoin.path(List.of(target), 0, player, inScene.test(target),
+			(a, b) -> search.find(a, b, Collections.emptyList()));
 		return path.size() < 2 ? Collections.emptyList() : path;
 	}
 

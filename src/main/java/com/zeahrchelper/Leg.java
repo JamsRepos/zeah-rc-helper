@@ -157,6 +157,20 @@ public enum Leg
 		return false;
 	}
 
+	/** The hops this Leg takes on the tier, in the direction it takes them, for a Join search. */
+	List<Pathfinder.Transport> transports(AgilityTier tier)
+	{
+		List<Pathfinder.Transport> out = new ArrayList<>();
+		for (Stop stop : stops)
+		{
+			if (stop.getShortcut() != null && stop.usedOn(tier))
+			{
+				out.add(new Pathfinder.Transport(stop.entry(), stop.exit()));
+			}
+		}
+		return out;
+	}
+
 	private static Stop at(WorldPoint tile)
 	{
 		return new Stop(tile, null, false, null);

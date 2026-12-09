@@ -3,6 +3,7 @@ package com.zeahrchelper;
 import java.awt.Color;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Predicate;
 import javax.inject.Inject;
 import javax.inject.Singleton;
 import lombok.Getter;
@@ -229,15 +230,18 @@ public class RotationHelper
 		// The loose atMine also covers the Dark Altar side of the ridge, where a mining step (e.g.
 		// after finishing the chisel early) still needs the Route over the scramble.
 		boolean inMinePocket = ZeahRcArea.isInMinePocket(start);
+		WorldView worldView = client.getTopLevelWorldView();
+		Predicate<WorldPoint> inScene = tile -> worldView != null
+			&& WorldPoint.isInScene(worldView, tile.getX(), tile.getY());
+		RcPathRouter.JoinSearch joinSearch = (from, to, hops) -> Pathfinder.find(worldView, from, to, hops);
 		List<WorldPoint> path;
 		if (altarReach == BloodAltarReach.State.STAND_THEN_CLICK)
 		{
-			path = pathRouter.straightTo(start, ZeahRcArea.DARK_APPROACH, ownPath);
+			path = pathRouter.joinTo(start, ZeahRcArea.DARK_APPROACH, ownPath, inScene, joinSearch);
 		}
 		else if (inMinePocket && (step == RotationStep.MINE_FIRST || step == RotationStep.MINE_SECOND))
 		{
 			// The runestone object is null while mining, so the line shows only when there's a stone to walk to.
-			WorldView worldView = client.getTopLevelWorldView();
 			path = pathRouter.insideMine(
 				start,
 				destination == null ? null : destination.getWorldLocation(),
@@ -253,7 +257,9 @@ public class RotationHelper
 				runestoneTile(sceneTracker.chooseRunestone()),
 				client.getRealSkillLevel(Skill.AGILITY),
 				inMinePocket,
-				ownPath);
+				ownPath,
+				inScene,
+				joinSearch);
 		}
 		RcPathRouter.ClickTarget click = nextClick(step, destination, path, start, inMinePocket, altarReach);
 		shortestPathBridge.update(shortestPathTarget(end, step, altarReach), color);
