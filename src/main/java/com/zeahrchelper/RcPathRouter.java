@@ -7,100 +7,97 @@ import javax.inject.Inject;
 import javax.inject.Singleton;
 import lombok.Value;
 import net.runelite.api.TileObject;
-import net.runelite.api.WorldView;
-import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
 
+/**
+ * Turns the step into the path to draw: the fixed Route the {@link RouteSelector} picks, from the
+ * player's {@link RouteCursor} position to its end, after a straight-line Join from the player when
+ * they're off it. Runs once per game tick.
+ */
 @Singleton
 public class RcPathRouter
 {
 	private static final int AT_TARGET_TILES = 1;
 
 	private final SceneTracker sceneTracker;
+	private final RouteSelector selector;
+	private final RouteCursor cursor = new RouteCursor();
 
-	private List<WorldPoint> cachedPath = Collections.emptyList();
-	private WorldPoint cachedEnd;
-	private RotationStep cachedStep = RotationStep.IDLE;
-	private int cachedAgility = -1;
+	/** The pick the cursor is matched against; a different one is a new Route. */
+	private RouteSelector.Selection cursorSelection;
 
 	@Inject
-	RcPathRouter(SceneTracker sceneTracker)
+	RcPathRouter(SceneTracker sceneTracker, RouteCatalogue catalogue)
 	{
 		this.sceneTracker = sceneTracker;
+		this.selector = new RouteSelector(catalogue);
 	}
 
 	void reset()
 	{
-		clearCache();
+		selector.reset();
+		cursorSelection = null;
 	}
 
-	private void clearCache()
-	{
-		cachedPath = Collections.emptyList();
-		cachedEnd = null;
-		cachedStep = RotationStep.IDLE;
-		cachedAgility = -1;
-	}
-
+	/**
+	 * The path for the step, or an empty list when none is drawn: the path display is off, a
+	 * mining step at the mine, or the player within a tile of the destination.
+	 *
+	 * @param runestone   the runestone the step heads for, or null for the south one
+	 * @param baseAgility the player's base Agility level, never the boosted one
+	 */
 	List<WorldPoint> pathTo(
-		WorldView worldView,
-		WorldPoint start,
-		WorldPoint end,
+		WorldPoint player,
 		RotationStep step,
-		int agility,
 		RcMode mode,
+		WorldPoint runestone,
+		int baseAgility,
 		boolean atMine,
-		boolean showPath,
-		boolean keepBloodAltarLoaded)
+		boolean showPath)
 	{
-		if (!showPath || start == null || end == null || start.distanceTo(end) <= AT_TARGET_TILES)
+		boolean mining = step == RotationStep.MINE_FIRST || step == RotationStep.MINE_SECOND;
+		if (!showPath || player == null || mining && atMine)
 		{
-			clearCache();
+			reset();
 			return Collections.emptyList();
 		}
 
-		if (cachedStep == step && cachedAgility == agility && end.equals(cachedEnd) && cachedPath.size() > 1)
+		RouteSelector.Selection selection = selector.select(step, mode, runestone, player, baseAgility);
+		if (selection == null)
 		{
-			List<WorldPoint> trimmed = trimPath(cachedPath, start);
-			if (trimmed != null)
-			{
-				cachedPath = trimmed;
-				return Pathfinder.simplify(trimmed);
-			}
+			reset();
+			return Collections.emptyList();
+		}
+		if (player.distanceTo(selection.getDestination()) <= AT_TARGET_TILES)
+		{
+			return Collections.emptyList();
 		}
 
-		List<WorldPoint> path;
-		if (AgilityShortcut.WEST_73.enabled(agility, step, start, mode, atMine))
+		List<WorldPoint> route = selection.getRoute();
+		if (route.isEmpty())
 		{
-			path = routeViaShortcut(worldView, start, end, AgilityShortcut.WEST_73);
+			return straightTo(player, selection.getDestination(), true);
 		}
-		else if (useSoulApproach(step, start, mode, atMine))
-		{
-			path = waypointApproachPath(worldView, start, end, Leg.DARK_TO_SOUL.shapingPoints());
-		}
-		else if (useBloodApproach(step, start, mode))
-		{
-			path = waypointApproachPath(worldView, start, end, Leg.DARK_TO_BLOOD.shapingPoints());
-		}
-		else if (keepBloodAltarLoaded && useDarkApproach(step, start, mode))
-		{
-			path = waypointApproachPath(
-				worldView,
-				start,
-				end,
-				List.of(ZeahRcArea.DARK_APPROACH),
-				transports(agility, step, start, mode, atMine));
-		}
-		else
-		{
-			path = Pathfinder.find(worldView, start, end, transports(agility, step, start, mode, atMine));
-		}
+		int from = selection == cursorSelection ? cursor.advance(player) : cursor.start(route, player);
+		cursorSelection = selection;
 
-		cachedPath = path;
-		cachedEnd = end;
-		cachedStep = step;
-		cachedAgility = agility;
-		return Pathfinder.simplify(path);
+		List<WorldPoint> path = new ArrayList<>(route.size() - from + 1);
+		if (player.distanceTo(route.get(from)) > AT_TARGET_TILES)
+		{
+			path.add(player);
+		}
+		path.addAll(route.subList(from, route.size()));
+		return path.size() < 2 ? Collections.emptyList() : path;
+	}
+
+	/** A straight line from the player to {@code target}; empty with the display off or within a tile of it. */
+	List<WorldPoint> straightTo(WorldPoint player, WorldPoint target, boolean showPath)
+	{
+		if (!showPath || player == null || target == null || player.distanceTo(target) <= AT_TARGET_TILES)
+		{
+			return Collections.emptyList();
+		}
+		return List.of(player, target);
 	}
 
 	ClickTarget nextClick(RotationStep step, TileObject destination, List<WorldPoint> path, WorldPoint player, boolean atMine)
@@ -212,113 +209,6 @@ public class RcPathRouter
 		return id < 0 ? null : sceneTracker.objectForShortcutId(id);
 	}
 
-	private List<WorldPoint> routeViaShortcut(
-		WorldView worldView,
-		WorldPoint start,
-		WorldPoint end,
-		AgilityShortcut shortcut)
-	{
-		List<WorldPoint> path = new ArrayList<>();
-		WorldPoint origin = shortcut.getFrom();
-		WorldPoint landing = shortcut.getTo();
-		if (start.distanceTo(origin) <= AT_TARGET_TILES)
-		{
-			path.add(origin);
-		}
-		else
-		{
-			List<WorldPoint> toOrigin = Pathfinder.find(worldView, start, origin, Collections.emptyList());
-			if (!toOrigin.isEmpty())
-			{
-				appendLeg(path, toOrigin);
-			}
-			else
-			{
-				path.add(start);
-			}
-			if (path.isEmpty() || !path.get(path.size() - 1).equals(origin))
-			{
-				path.add(origin);
-			}
-		}
-		if (!path.get(path.size() - 1).equals(landing))
-		{
-			path.add(landing);
-		}
-		List<WorldPoint> onward = Pathfinder.find(worldView, landing, end, Collections.emptyList());
-		if (!onward.isEmpty())
-		{
-			appendLeg(path, onward);
-		}
-		else if (end != null && !end.equals(landing))
-		{
-			path.add(end);
-		}
-		return path;
-	}
-
-	private List<WorldPoint> waypointApproachPath(
-		WorldView worldView,
-		WorldPoint start,
-		WorldPoint end,
-		List<WorldPoint> waypoints)
-	{
-		return waypointApproachPath(worldView, start, end, waypoints, Collections.emptyList());
-	}
-
-	private List<WorldPoint> waypointApproachPath(
-		WorldView worldView,
-		WorldPoint start,
-		WorldPoint end,
-		List<WorldPoint> waypoints,
-		List<Pathfinder.Transport> transports)
-	{
-		int from = firstRemainingWaypoint(start, waypoints);
-		List<WorldPoint> path = new ArrayList<>();
-		WorldPoint cursor = start;
-		for (int i = from; i < waypoints.size(); i++)
-		{
-			WorldPoint waypoint = waypoints.get(i);
-			List<WorldPoint> leg = Pathfinder.find(worldView, cursor, waypoint, transports);
-			if (!leg.isEmpty())
-			{
-				appendLeg(path, leg);
-				cursor = waypoint;
-				continue;
-			}
-			if (worldView == null || LocalPoint.fromWorld(worldView, waypoint) == null)
-			{
-				if (path.isEmpty() && !start.equals(waypoint))
-				{
-					path.add(start);
-				}
-				if (path.isEmpty() || !path.get(path.size() - 1).equals(waypoint))
-				{
-					path.add(waypoint);
-				}
-				cursor = waypoint;
-			}
-		}
-
-		List<WorldPoint> finish = Pathfinder.find(worldView, cursor, end, transports);
-		if (!finish.isEmpty())
-		{
-			appendLeg(path, finish);
-		}
-		else if (end != null && (worldView == null || LocalPoint.fromWorld(worldView, end) == null))
-		{
-			if (path.isEmpty())
-			{
-				path.add(start);
-			}
-			if (!path.get(path.size() - 1).equals(end))
-			{
-				path.add(end);
-			}
-		}
-		return path;
-	}
-
 	static int firstRemainingWaypoint(WorldPoint start, List<WorldPoint> waypoints)
 	{
 		if (waypoints == null || waypoints.isEmpty())
@@ -407,23 +297,6 @@ public class RcPathRouter
 			return path;
 		}
 		return new ArrayList<>(path.subList(best, path.size()));
-	}
-
-	private static void appendLeg(List<WorldPoint> path, List<WorldPoint> leg)
-	{
-		if (leg == null || leg.isEmpty())
-		{
-			return;
-		}
-		int start = 0;
-		if (!path.isEmpty() && path.get(path.size() - 1).equals(leg.get(0)))
-		{
-			start = 1;
-		}
-		for (int i = start; i < leg.size(); i++)
-		{
-			path.add(leg.get(i));
-		}
 	}
 
 	@Value

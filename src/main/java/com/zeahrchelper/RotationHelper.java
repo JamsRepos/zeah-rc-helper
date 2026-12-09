@@ -223,20 +223,24 @@ public class RotationHelper
 
 		TileObject destination = destinationObject(step, altarReach);
 		WorldPoint end = pathEnd(destination, step, start, altarReach);
-		WorldView worldView = client.getTopLevelWorldView();
-		int agility = client.getRealSkillLevel(Skill.AGILITY);
 		Color color = colorFor(step);
 		boolean ownPath = !config.pathDisplay().isOff() && !shortestPathBridge.isDriving();
-		List<WorldPoint> path = pathRouter.pathTo(
-			worldView,
-			start,
-			end,
-			step,
-			agility,
-			resolvedMode,
-			atMine,
-			ownPath,
-			resolvedMode == RcMode.BLOOD);
+		List<WorldPoint> path;
+		if (altarReach == BloodAltarReach.State.STAND_THEN_CLICK)
+		{
+			path = pathRouter.straightTo(start, ZeahRcArea.DARK_APPROACH, ownPath);
+		}
+		else
+		{
+			path = pathRouter.pathTo(
+				start,
+				step,
+				resolvedMode,
+				runestoneTile(sceneTracker.chooseRunestone()),
+				client.getRealSkillLevel(Skill.AGILITY),
+				atMine,
+				ownPath);
+		}
 		RcPathRouter.ClickTarget click = nextClick(step, destination, path, start, atMine, altarReach);
 		shortestPathBridge.update(shortestPathTarget(end, step, altarReach), color);
 		currentAction = new HelperAction(
@@ -247,6 +251,19 @@ public class RotationHelper
 			click.getTile(),
 			color,
 			worldHintFor(altarReach));
+	}
+
+	/** Which of the two runestones the object is, or null for none. */
+	private static WorldPoint runestoneTile(TileObject runestone)
+	{
+		if (runestone == null)
+		{
+			return null;
+		}
+		WorldPoint at = runestone.getWorldLocation();
+		return at.distanceTo(ZeahRcArea.RUNESTONE_NORTH) < at.distanceTo(ZeahRcArea.RUNESTONE_SOUTH)
+			? ZeahRcArea.RUNESTONE_NORTH
+			: ZeahRcArea.RUNESTONE_SOUTH;
 	}
 
 	private RcPathRouter.ClickTarget nextClick(
