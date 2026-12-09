@@ -226,12 +226,15 @@ public class RotationHelper
 		WorldPoint end = pathEnd(destination, step, start, altarReach);
 		Color color = colorFor(step);
 		boolean ownPath = !config.pathDisplay().isOff() && !shortestPathBridge.isDriving();
+		// The loose atMine also covers the Dark Altar side of the ridge, where a mining step (e.g.
+		// after finishing the chisel early) still needs the Route over the scramble.
+		boolean inMinePocket = ZeahRcArea.isInMinePocket(start);
 		List<WorldPoint> path;
 		if (altarReach == BloodAltarReach.State.STAND_THEN_CLICK)
 		{
 			path = pathRouter.straightTo(start, ZeahRcArea.DARK_APPROACH, ownPath);
 		}
-		else if (atMine && (step == RotationStep.MINE_FIRST || step == RotationStep.MINE_SECOND))
+		else if (inMinePocket && (step == RotationStep.MINE_FIRST || step == RotationStep.MINE_SECOND))
 		{
 			// The runestone object is null while mining, so the line shows only when there's a stone to walk to.
 			WorldView worldView = client.getTopLevelWorldView();
@@ -249,10 +252,10 @@ public class RotationHelper
 				resolvedMode,
 				runestoneTile(sceneTracker.chooseRunestone()),
 				client.getRealSkillLevel(Skill.AGILITY),
-				atMine,
+				inMinePocket,
 				ownPath);
 		}
-		RcPathRouter.ClickTarget click = nextClick(step, destination, path, start, atMine, altarReach);
+		RcPathRouter.ClickTarget click = nextClick(step, destination, path, start, inMinePocket, altarReach);
 		shortestPathBridge.update(shortestPathTarget(end, step, altarReach), color);
 		currentAction = new HelperAction(
 			step,
@@ -282,14 +285,14 @@ public class RotationHelper
 		TileObject destination,
 		List<WorldPoint> path,
 		WorldPoint start,
-		boolean atMine,
+		boolean inMinePocket,
 		BloodAltarReach.State altarReach)
 	{
 		if (altarReach == BloodAltarReach.State.STAND_THEN_CLICK)
 		{
 			return RcPathRouter.ClickTarget.of(null, ZeahRcArea.DARK_APPROACH);
 		}
-		return pathRouter.nextClick(step, destination, path, start, atMine);
+		return pathRouter.nextClick(step, destination, path, start, inMinePocket);
 	}
 
 	/**

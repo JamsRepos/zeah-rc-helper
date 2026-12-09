@@ -52,6 +52,8 @@ public final class ZeahRcArea
 	private static final int AREA_MAX_X = 1836;
 	private static final int AREA_MIN_Y = 3810;
 	private static final int AREA_MAX_Y = 3908;
+	/** The mine pocket's northmost row: the pocket end of the north scramble. */
+	private static final int MINE_POCKET_MAX_Y = 3872;
 
 	private ZeahRcArea()
 	{
@@ -72,6 +74,30 @@ public final class ZeahRcArea
 	{
 		WorldPoint loc = player(client);
 		return loc != null && (loc.distanceTo(RUNESTONE_SOUTH) <= 10 || loc.distanceTo(RUNESTONE_NORTH) <= 10);
+	}
+
+	/**
+	 * Whether the tile is inside the walled mine pocket, where the runestones are: within 10 tiles
+	 * of one and reachable on foot without leaving that radius. Unlike the loose "at the mine"
+	 * checks, this leaves out the Dark Altar side of the ridge, so a player at the top of the north
+	 * scramble isn't counted as already in the mine. Checked against the collision data in tests.
+	 */
+	public static boolean isInMinePocket(WorldPoint tile)
+	{
+		if (tile == null || tile.getPlane() != 0
+			|| tile.distanceTo(RUNESTONE_SOUTH) > 10 && tile.distanceTo(RUNESTONE_NORTH) > 10)
+		{
+			return false;
+		}
+		int x = tile.getX();
+		int y = tile.getY();
+		// North of the ridge, which the north scramble crosses from 3872 to 3874.
+		if (y > MINE_POCKET_MAX_Y)
+		{
+			return false;
+		}
+		// The Dark Altar walk's west corner, outside the ridge.
+		return x > 1752 || y < 3871;
 	}
 
 	public static boolean isAtDarkAltar(Client client)

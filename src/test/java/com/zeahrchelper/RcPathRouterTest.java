@@ -74,7 +74,26 @@ public class RcPathRouterTest
 	public void noPathIsDrawnWithinOneTileOfTheDestination()
 	{
 		assertTrue(router.pathTo(ZeahRcArea.MINE_STAND, RotationStep.RETURN_TO_MINE, RcMode.BLOOD,
-			ZeahRcArea.RUNESTONE_SOUTH, 99, false, true).isEmpty());
+			ZeahRcArea.RUNESTONE_SOUTH, 99, true, true).isEmpty());
+		assertTrue(router.pathTo(ZeahRcArea.DARK_ALTAR, RotationStep.GO_DARK_FIRST, RcMode.BLOOD,
+			null, 99, false, true).isEmpty());
+	}
+
+	@Test
+	public void besideTheNorthRunestoneAcrossTheRidgeTheLineStillLeadsOverTheScramble()
+	{
+		// Chiselling finished early, at the Dark Altar side of the north scramble: one tile from the rock.
+		WorldPoint scrambleTop = AgilityShortcut.NORTH_69.getTo();
+
+		List<WorldPoint> path = router.pathTo(
+			scrambleTop, RotationStep.MINE_SECOND, RcMode.BLOOD, ZeahRcArea.RUNESTONE_NORTH, 69, false, true);
+
+		assertFalse(path.isEmpty());
+		// The next click is the scramble, taken from this side.
+		AgilityShortcut.Hop hop = AgilityShortcut.firstHop(path, scrambleTop);
+		assertEquals(scrambleTop, hop.getFrom());
+		assertEquals(AgilityShortcut.NORTH_69.getFrom(), hop.getTo());
+		assertEquals(scrambleTop, router.nextClick(RotationStep.MINE_SECOND, null, path, scrambleTop, false).getTile());
 	}
 
 	@Test

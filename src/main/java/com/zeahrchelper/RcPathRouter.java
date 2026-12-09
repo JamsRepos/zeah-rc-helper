@@ -51,8 +51,9 @@ public class RcPathRouter
 	 * The path for the step, or an empty list when none is drawn: the path display is off, a
 	 * mining step at the mine, or the player within a tile of the destination.
 	 *
-	 * @param runestone   the runestone the step heads for, or null for the south one
-	 * @param baseAgility the player's base Agility level, never the boosted one
+	 * @param runestone    the runestone the step heads for, or null for the south one
+	 * @param baseAgility  the player's base Agility level, never the boosted one
+	 * @param inMinePocket whether the player is inside the mine pocket ({@link ZeahRcArea#isInMinePocket})
 	 */
 	List<WorldPoint> pathTo(
 		WorldPoint player,
@@ -60,11 +61,11 @@ public class RcPathRouter
 		RcMode mode,
 		WorldPoint runestone,
 		int baseAgility,
-		boolean atMine,
+		boolean inMinePocket,
 		boolean showPath)
 	{
 		boolean mining = step == RotationStep.MINE_FIRST || step == RotationStep.MINE_SECOND;
-		if (!showPath || player == null || mining && atMine)
+		if (!showPath || player == null || mining && inMinePocket)
 		{
 			reset();
 			return Collections.emptyList();
@@ -76,7 +77,10 @@ public class RcPathRouter
 			reset();
 			return Collections.emptyList();
 		}
-		if (player.distanceTo(selection.getDestination()) <= AT_TARGET_TILES)
+		// The north runestone is beside the Dark Altar end of the north scramble, so a runestone
+		// counts as reached only from inside the mine pocket.
+		boolean toRunestone = ZeahRcArea.RUNESTONES.contains(selection.getDestination());
+		if (player.distanceTo(selection.getDestination()) <= AT_TARGET_TILES && (!toRunestone || inMinePocket))
 		{
 			return Collections.emptyList();
 		}
@@ -144,7 +148,13 @@ public class RcPathRouter
 		return List.of(player, target);
 	}
 
-	ClickTarget nextClick(RotationStep step, TileObject destination, List<WorldPoint> path, WorldPoint player, boolean atMine)
+	/** @param inMinePocket whether the player is inside the mine pocket ({@link ZeahRcArea#isInMinePocket}) */
+	ClickTarget nextClick(
+		RotationStep step,
+		TileObject destination,
+		List<WorldPoint> path,
+		WorldPoint player,
+		boolean inMinePocket)
 	{
 		if (step == RotationStep.CHISEL_AT_ALTAR || step == RotationStep.IDLE)
 		{
@@ -154,11 +164,13 @@ public class RcPathRouter
 		{
 			return ClickTarget.of(destination, null);
 		}
-		if (destination == null && needsRunestone(step) && atMine)
+		if (destination == null && needsRunestone(step) && inMinePocket)
 		{
 			return ClickTarget.none();
 		}
-		if (destination != null && SceneTracker.distanceTo(destination, player) <= AT_TARGET_TILES)
+		// As in pathTo: beside the north runestone across the ridge, the scramble is next, not the rock.
+		if (destination != null && SceneTracker.distanceTo(destination, player) <= AT_TARGET_TILES
+			&& (!needsRunestone(step) || inMinePocket))
 		{
 			return ClickTarget.of(destination, null);
 		}
