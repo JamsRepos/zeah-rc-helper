@@ -50,10 +50,14 @@ final class JoinPolicy
 			int nearest = nearest(kept, player);
 			if (kept.get(nearest).distanceTo(player) <= KEEP_TILES)
 			{
-				return draw(kept.subList(nearest, kept.size()), route, keptTarget);
+				return joined(kept.subList(nearest, kept.size()), route, keptTarget);
 			}
 		}
-		if (!targetInScene || player.equals(failedPlayer) && cursor == failedCursor)
+		if (!targetInScene)
+		{
+			return straight(route, cursor, player);
+		}
+		if (player.equals(failedPlayer) && cursor == failedCursor)
 		{
 			return fallback(route, cursor, player);
 		}
@@ -67,7 +71,7 @@ final class JoinPolicy
 		failedPlayer = null;
 		kept = join;
 		keptTarget = cursor;
-		return draw(join, route, cursor);
+		return joined(join, route, cursor);
 	}
 
 	/** Forgets the kept Join and any failed search, e.g. for a new Route. */
@@ -77,14 +81,22 @@ final class JoinPolicy
 		failedPlayer = null;
 	}
 
-	/** Without a new Join: the last good one, even out of date, or a straight line if there's never been one. */
+	/**
+	 * After a failed search: the last good Join, even out of date, or a straight line if there's
+	 * never been one. An out-of-date Join carries on from the cursor, never back along the Route.
+	 */
 	private List<WorldPoint> fallback(List<WorldPoint> route, int cursor, WorldPoint player)
 	{
 		if (kept != null)
 		{
-			return draw(kept, route, keptTarget);
+			return joined(kept, route, Math.max(keptTarget, cursor));
 		}
-		return draw(List.of(player, route.get(cursor)), route, cursor);
+		return straight(route, cursor, player);
+	}
+
+	private static List<WorldPoint> straight(List<WorldPoint> route, int cursor, WorldPoint player)
+	{
+		return joined(List.of(player, route.get(cursor)), route, cursor);
 	}
 
 	/** The index of the tile nearest the player, the furthest along on ties so the line never points back. */
@@ -102,7 +114,7 @@ final class JoinPolicy
 	}
 
 	/** The Join, then the Route from its target on, without repeating the target tile. */
-	private static List<WorldPoint> draw(List<WorldPoint> join, List<WorldPoint> route, int target)
+	private static List<WorldPoint> joined(List<WorldPoint> join, List<WorldPoint> route, int target)
 	{
 		List<WorldPoint> path = new ArrayList<>(join.size() + route.size() - target);
 		path.addAll(join);

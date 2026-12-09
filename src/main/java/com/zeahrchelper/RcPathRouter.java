@@ -132,7 +132,7 @@ public class RcPathRouter
 
 		List<Pathfinder.Transport> hops = selection.getLeg().transports(AgilityTier.of(baseAgility));
 		List<WorldPoint> path = routeJoin.path(route, from, player, inScene.test(route.get(from)),
-			(a, b) -> search.find(a, b, hops));
+			(start, end) -> search.find(start, end, hops));
 		return path.size() < 2 ? Collections.emptyList() : path;
 	}
 
@@ -154,7 +154,7 @@ public class RcPathRouter
 			return Collections.emptyList();
 		}
 		List<WorldPoint> path = approachJoin.path(List.of(target), 0, player, inScene.test(target),
-			(a, b) -> search.find(a, b, Collections.emptyList()));
+			(start, end) -> search.find(start, end, Collections.emptyList()));
 		return path.size() < 2 ? Collections.emptyList() : path;
 	}
 

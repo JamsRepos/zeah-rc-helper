@@ -64,12 +64,54 @@ public class JoinPolicyTest
 	{
 		search.results.add(column(5, 6));
 		policy.path(ROUTE, 5, at(5, 6), true, search);
-		search.results.add(column(9, 6));
+		policy.path(ROUTE, 5, at(7, 6), true, search);
+		assertEquals("2 tiles off: kept", 1, search.calls);
+		search.results.add(List.of(at(9, 6), at(5, 0)));
 
-		List<WorldPoint> path = policy.path(ROUTE, 9, at(9, 6), true, search);
+		List<WorldPoint> path = policy.path(ROUTE, 5, at(9, 6), true, search);
 
 		assertEquals(2, search.calls);
-		assertEquals(join(column(9, 6), 9), path);
+		assertEquals(join(List.of(at(9, 6), at(5, 0)), 5), path);
+	}
+
+	@Test
+	public void backOnTheRouteTheKeptJoinIsForgotten()
+	{
+		search.results.add(column(5, 6));
+		policy.path(ROUTE, 5, at(5, 6), true, search);
+		policy.path(ROUTE, 5, at(5, 1), true, search);
+
+		// Beside where the old Join ran, but it was forgotten on the Route.
+		policy.path(ROUTE, 5, at(6, 4), true, search);
+
+		assertEquals(2, search.calls);
+	}
+
+	@Test
+	public void anOffSceneTargetGivesAStraightLineEvenWithAKeptJoin()
+	{
+		search.results.add(column(5, 6));
+		policy.path(ROUTE, 5, at(5, 6), true, search);
+
+		List<WorldPoint> path = policy.path(ROUTE, 5, at(10, 6), false, search);
+
+		assertEquals(1, search.calls);
+		assertEquals(at(10, 6), path.get(0));
+		assertEquals(ROUTE.subList(5, ROUTE.size()), path.subList(1, path.size()));
+	}
+
+	@Test
+	public void aKeptJoinBehindTheCursorAfterAFailedSearchNeverLeadsBackAlongTheRoute()
+	{
+		search.results.add(column(5, 6));
+		policy.path(ROUTE, 5, at(5, 6), true, search);
+
+		List<WorldPoint> path = policy.path(ROUTE, 8, at(8, 6), true, search);
+
+		assertEquals(2, search.calls);
+		List<WorldPoint> expected = new ArrayList<>(column(5, 6));
+		expected.addAll(ROUTE.subList(8, ROUTE.size()));
+		assertEquals(expected, path);
 	}
 
 	@Test
