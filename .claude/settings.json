@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "timeout": 30,
+            "command": "{ git fetch -q origin 2>/dev/null; n=$(git rev-list --count master..origin/master 2>/dev/null || echo 0); if [ \"$n\" -gt 0 ]; then msg=\"Local master is $n commit(s) behind origin/master. Branch from origin/master, or run 'git fetch origin master:master' first.\"; printf '{\"systemMessage\":\"%s\",\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"%s\"}}\\n' \"$msg\" \"$msg\"; fi; } || true"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -3,14 +3,17 @@ package com.zeahrchelper;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiFunction;
+import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.coords.WorldPoint;
 
 /**
  * Decides the Join each tick: the short line that brings a player who is off the Route back onto
  * it at the cursor, without the rest of the line redrawing. A searched Join is kept while the
  * player stays near it, and kept through a failed search; a target outside the loaded scene, or a
- * failure with no Join ever, gives a straight line. The search is passed in, so this stays pure.
+ * failure with no Join ever, gives a straight line. The search is passed in, so this needs no
+ * client; it only logs, at debug, why a Join fell back.
  */
+@Slf4j
 final class JoinPolicy
 {
 	private static final int ON_ROUTE_TILES = 1;
@@ -23,6 +26,9 @@ final class JoinPolicy
 	/** Where the last search failed, so it isn't run again until the player or the cursor moves. */
 	private WorldPoint failedPlayer;
 	private int failedCursor;
+	/** The last fallback logged, so the same one isn't logged every tick. */
+	private String loggedFallback;
+	private int loggedCursor;
 
 	/**
 	 * The path to draw: the Route from the cursor on, after a Join when the player is off it.
@@ -55,6 +61,7 @@ final class JoinPolicy
 		}
 		if (!targetInScene)
 		{
+			noteFallback("target off-scene, straight line", cursor, player, target);
 			return straight(route, cursor, player);
 		}
 		if (player.equals(failedPlayer) && cursor == failedCursor)
@@ -66,9 +73,12 @@ final class JoinPolicy
 		{
 			failedPlayer = player;
 			failedCursor = cursor;
+			noteFallback(kept != null ? "search failed, kept Join" : "search failed, straight line",
+				cursor, player, target);
 			return fallback(route, cursor, player);
 		}
 		failedPlayer = null;
+		loggedFallback = null;
 		kept = join;
 		keptTarget = cursor;
 		return joined(join, route, cursor);
@@ -79,6 +89,19 @@ final class JoinPolicy
 	{
 		kept = null;
 		failedPlayer = null;
+		loggedFallback = null;
+	}
+
+	/** Logs why the Join isn't a fresh search, once per reason and cursor so a walk doesn't log every tick. */
+	private void noteFallback(String reason, int cursor, WorldPoint player, WorldPoint target)
+	{
+		if (reason.equals(loggedFallback) && cursor == loggedCursor)
+		{
+			return;
+		}
+		loggedFallback = reason;
+		loggedCursor = cursor;
+		log.debug("Join fallback: {} cursor={} target={} player={}", reason, cursor, target, player);
 	}
 
 	/**

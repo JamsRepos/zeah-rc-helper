@@ -6,6 +6,10 @@ The code reviewer checks every diff against these rules. Implementation guidance
 
 - Detector and rotation tests replay tick sequences the game can actually produce: mining and chiselling animate, walking moves the player, and a Load fills one block at a time. Flag a test whose sequence is impossible in-game, because it documents behaviour that never happens and can hide a real bug.
 
+## Licensing
+
+- Code or data adapted from another project keeps its licence credit wherever it ships, main source and resources included, e.g. the BSD-2 credits to Shortest Path for the collision data, shortcut tiles and minimap clip. Flag a diff that drops one, even when a spec asks to remove every mention of that project.
+
 ## Plugin Hub Rules & Restrictions
 
 Features that are **forbidden or restricted** in RuneLite hub plugins.
