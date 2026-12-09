@@ -244,4 +244,17 @@ public interface ZeahRcHelperConfig extends Config
 	{
 		return false;
 	}
+
+	@Range(min = 0, max = 600)
+	@ConfigItem(
+		keyName = "notificationRepeatSeconds",
+		name = "Repeat notifications (seconds)",
+		description = "Send a notification again this often while it still applies, e.g. while you stay idle. 0 never repeats.",
+		section = reminderSection,
+		position = 7
+	)
+	default int notificationRepeatSeconds()
+	{
+		return 0;
+	}
 }

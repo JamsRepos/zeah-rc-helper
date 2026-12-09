@@ -30,6 +30,10 @@ public class IdleDetector
 		long nowMillis;
 		/** How long standing still without animating counts as Idle when no exact signal fired. */
 		long graceDelayMillis;
+		/** Time since the player last used the mouse or keyboard. */
+		long millisSinceInput;
+		/** Repeat the alert this often while still Idle; 0 never repeats. */
+		long repeatIntervalMillis;
 	}
 
 	@Value
@@ -44,6 +48,7 @@ public class IdleDetector
 	private boolean idle;
 	/** The alert for the current Idle episode has gone out. */
 	private boolean alerted;
+	private long lastAlertMillis;
 	private boolean wasAnimating;
 	/** When the player last moved or animated; null until the first observation. */
 	private Long lastActiveMillis;
@@ -89,9 +94,15 @@ public class IdleDetector
 		}
 
 		String alert = null;
-		if (idle && !alerted)
+		// Recent input holds the alert back; it stays due until input has been quiet for the
+		// grace delay, and is dropped if the player moves or starts animating first.
+		boolean inputQuiet = observation.getMillisSinceInput() >= observation.getGraceDelayMillis();
+		long repeat = observation.getRepeatIntervalMillis();
+		boolean due = !alerted || (repeat > 0 && now - lastAlertMillis >= repeat);
+		if (idle && due && inputQuiet)
 		{
 			alerted = true;
+			lastAlertMillis = now;
 			String label = observation.getStepLabel();
 			alert = "Zeah RC: " + (label == null ? "You're idle" : label);
 		}

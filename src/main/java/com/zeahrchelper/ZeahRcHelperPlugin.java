@@ -9,6 +9,7 @@ import com.zeahrchelper.overlay.StatusOverlay;
 import javax.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
+import net.runelite.api.Constants;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuAction;
 import net.runelite.api.Player;
@@ -175,6 +176,9 @@ public class ZeahRcHelperPlugin extends Plugin
 			.stepLabel(step == RotationStep.IDLE ? null : step.getLabel())
 			.nowMillis(System.currentTimeMillis())
 			.graceDelayMillis(config.idleReminderSeconds() * 1000L)
+			.millisSinceInput((long) Math.min(client.getMouseIdleTicks(), client.getKeyboardIdleTicks())
+				* Constants.CLIENT_TICK_LENGTH)
+			.repeatIntervalMillis(config.notificationRepeatSeconds() * 1000L)
 			.build());
 
 		lastSnapshot = snapshot;

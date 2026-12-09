@@ -4,6 +4,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import org.junit.Test;
 
 public class IdleDetectorTest
@@ -33,6 +36,76 @@ public class IdleDetectorTest
 		assertFalse(beforeDelay.isIdle());
 		assertEquals("Zeah RC: Venerate", afterDelay.getAlert());
 		assertTrue(afterDelay.isIdle());
+	}
+
+	@Test
+	public void recentInputHoldsTheAlertUntilInputHasBeenQuietForTheGraceDelay()
+	{
+		IdleDetector.Outcome loadFull = detector.observe(
+			tick(dense(SLOTS - 1), dense(SLOTS)).millisSinceInput(1_000).stepLabel("Venerate").build());
+		IdleDetector.Outcome stillRecent = detector.observe(
+			tick(dense(SLOTS), dense(SLOTS)).millisSinceInput(4_900).stepLabel("Venerate").build());
+		IdleDetector.Outcome quiet = detector.observe(
+			tick(dense(SLOTS), dense(SLOTS)).millisSinceInput(5_000).stepLabel("Venerate").build());
+		IdleDetector.Outcome after = detector.observe(
+			tick(dense(SLOTS), dense(SLOTS)).millisSinceInput(5_600).stepLabel("Venerate").build());
+
+		assertNull(loadFull.getAlert());
+		assertTrue(loadFull.isIdle());
+		assertNull(stillRecent.getAlert());
+		assertEquals("Zeah RC: Venerate", quiet.getAlert());
+		assertNull(after.getAlert());
+	}
+
+	@Test
+	public void aHeldAlertIsDroppedIfThePlayerActsFirst()
+	{
+		detector.observe(tick(dense(SLOTS - 1), dense(SLOTS)).millisSinceInput(0).stepLabel("Venerate").build());
+
+		IdleDetector.Outcome walking = detector.observe(
+			tick(dense(SLOTS), dense(SLOTS)).moved(true).stepLabel("Venerate").build());
+		IdleDetector.Outcome stopped = detector.observe(
+			tick(dense(SLOTS), dense(SLOTS)).stepLabel("Venerate").build());
+
+		assertNull(walking.getAlert());
+		assertNull(stopped.getAlert());
+	}
+
+	@Test
+	public void aRepeatIntervalOfZeroNeverRepeats()
+	{
+		detector.observe(tick(dense(SLOTS - 1), dense(SLOTS)).stepLabel("Venerate").build());
+
+		for (int i = 0; i < 100; i++)
+		{
+			assertNull(detector.observe(
+				tick(dense(SLOTS), dense(SLOTS)).repeatIntervalMillis(0).stepLabel("Venerate").build()).getAlert());
+		}
+	}
+
+	@Test
+	public void aRepeatIntervalRepeatsWhileIdleAndStopsWhenTheEpisodeEnds()
+	{
+		// A 5 s interval is due on the first tick at or past 5 s: every 9 ticks (5.4 s).
+		List<Integer> alertTicks = new ArrayList<>();
+		detector.observe(tick(dense(SLOTS - 1), dense(SLOTS)).repeatIntervalMillis(5_000).stepLabel("Venerate").build());
+		alertTicks.add(0);
+		for (int i = 1; i <= 25; i++)
+		{
+			if (detector.observe(tick(dense(SLOTS), dense(SLOTS))
+				.repeatIntervalMillis(5_000).stepLabel("Venerate").build()).getAlert() != null)
+			{
+				alertTicks.add(i);
+			}
+		}
+		IdleDetector.Outcome walking = detector.observe(
+			tick(dense(SLOTS), dense(SLOTS)).moved(true).repeatIntervalMillis(5_000).stepLabel("Venerate").build());
+		IdleDetector.Outcome stopped = detector.observe(
+			tick(dense(SLOTS), dense(SLOTS)).repeatIntervalMillis(5_000).stepLabel("Venerate").build());
+
+		assertEquals(Arrays.asList(0, 9, 18), alertTicks);
+		assertNull(walking.getAlert());
+		assertNull(stopped.getAlert());
 	}
 
 	@Test
@@ -259,7 +332,7 @@ public class IdleDetectorTest
 		assertTrue(outcome.isIdle());
 	}
 
-	/** The next game tick, in the area, with the default grace delay. */
+	/** The next game tick, in the area, with the default grace delay and no recent input. */
 	private IdleDetector.Observation.ObservationBuilder tick(
 		InventorySnapshot previous, InventorySnapshot current)
 	{
@@ -269,7 +342,8 @@ public class IdleDetectorTest
 			.current(current)
 			.inArea(true)
 			.nowMillis(now)
-			.graceDelayMillis(GRACE_DELAY_MILLIS);
+			.graceDelayMillis(GRACE_DELAY_MILLIS)
+			.millisSinceInput(60_000);
 	}
 
 	/** Only Dense Blocks besides the tools; the rest of the 28 slots are empty. */
