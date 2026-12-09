@@ -7,11 +7,15 @@ import net.runelite.api.coords.WorldPoint;
 
 /**
  * Picks the Route to draw for a step: the destination, then among the Legs ending there the one
- * whose Route passes nearest the player. The pick is kept, and re-made only when the step, the
+ * whose Route passes nearest the player, or the one from the Dark Altar when every Route is far off
+ * (arriving from outside the Trip). The pick is kept, and re-made only when the step, the
  * destination or the Agility tier changes, so the Leg stays the same for the whole walk.
  */
 final class RouteSelector
 {
+	/** Further than this from every Route, the player is arriving from outside the Trip. */
+	private static final int ARRIVAL_TILES = 15;
+
 	private final RouteCatalogue catalogue;
 
 	private Selection last;
@@ -57,6 +61,24 @@ final class RouteSelector
 				bestDistance = distance;
 				best = leg;
 				bestRoute = route;
+			}
+		}
+		if (bestDistance > ARRIVAL_TILES)
+		{
+			// Far from every Route, e.g. back from a teleport: the road in passes the Dark Altar,
+			// so the Leg from there, however near another Route looks through the rock.
+			for (Leg leg : Leg.values())
+			{
+				if (!leg.getDestination().equals(destination) || !leg.start().equals(ZeahRcArea.DARK_ALTAR))
+				{
+					continue;
+				}
+				List<WorldPoint> route = catalogue.route(leg, baseAgility);
+				if (!route.isEmpty())
+				{
+					best = leg;
+					bestRoute = route;
+				}
 			}
 		}
 		last = new Selection(destination, best, bestRoute);
