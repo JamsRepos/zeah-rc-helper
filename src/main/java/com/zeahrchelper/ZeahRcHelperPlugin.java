@@ -99,6 +99,7 @@ public class ZeahRcHelperPlugin extends Plugin
 	/** Last tick's inventory and tile, for the Idle observation. */
 	private InventorySnapshot lastSnapshot;
 	private WorldPoint lastTile;
+	private boolean lastWorking;
 	/** The runestone the player was mining went depleted since the last tick. */
 	private boolean runestoneDepleted;
 
@@ -165,13 +166,14 @@ public class ZeahRcHelperPlugin extends Plugin
 		InventorySnapshot snapshot = rotationHelper.getSnapshot();
 		RotationStep step = rotationHelper.getCurrentAction().getStep();
 
+		boolean animating = player != null
+			&& (player.getAnimation() != -1 || player.getPoseAnimation() != player.getIdlePoseAnimation());
 		IdleDetector.Outcome outcome = idleDetector.observe(IdleDetector.Observation.builder()
 			.previous(lastSnapshot)
 			.current(snapshot)
 			.runestoneDepleted(runestoneDepleted)
 			.moved(tile != null && lastTile != null && !tile.equals(lastTile))
-			.animating(player != null
-				&& (player.getAnimation() != -1 || player.getPoseAnimation() != player.getIdlePoseAnimation()))
+			.animating(animating)
 			.inArea(ZeahRcArea.isInArceuusRc(client))
 			.stepLabel(step == RotationStep.IDLE ? null : step.getLabel())
 			.nowMillis(System.currentTimeMillis())
@@ -183,6 +185,8 @@ public class ZeahRcHelperPlugin extends Plugin
 
 		lastSnapshot = snapshot;
 		lastTile = tile;
+		// A real animation, not just the walking pose: the player was working something, e.g. mining.
+		lastWorking = player != null && player.getAnimation() != -1;
 		runestoneDepleted = false;
 		if (outcome.getAlert() != null)
 		{
@@ -195,6 +199,7 @@ public class ZeahRcHelperPlugin extends Plugin
 		idleDetector.reset();
 		lastSnapshot = null;
 		lastTile = null;
+		lastWorking = false;
 		runestoneDepleted = false;
 	}
 
@@ -272,9 +277,11 @@ public class ZeahRcHelperPlugin extends Plugin
 		int id = event.getVarbitId();
 		if (id == VarbitID.ARCEUUS_RUNESTONE_1 || id == VarbitID.ARCEUUS_RUNESTONE_2)
 		{
-			// lastTile is null until the first tick after login, so the varbits arriving on login
-			// beside an already-depleted stone don't count as it depleting now.
-			if (event.getValue() != 0 && lastTile != null && sceneTracker.isBesideRunestone(id, lastTile))
+			// Only the stone the player was mining: beside it and working on the last tick. lastTile
+			// is null until the first tick after login or a hop, so the varbits arriving then
+			// don't count as the stone depleting now.
+			if (event.getValue() != 0 && lastWorking && lastTile != null
+				&& sceneTracker.isBesideRunestone(id, lastTile))
 			{
 				runestoneDepleted = true;
 			}
@@ -304,6 +311,11 @@ public class ZeahRcHelperPlugin extends Plugin
 		if (event.getGameState() == GameState.LOADING)
 		{
 			sceneTracker.reset();
+		}
+		else if (event.getGameState() == GameState.HOPPING)
+		{
+			// No ticks run during a hop, so the Idle timers would be stale on the new world.
+			resetIdle();
 		}
 		else if (event.getGameState() == GameState.LOGGED_IN)
 		{
