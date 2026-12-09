@@ -10,13 +10,16 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.PriorityQueue;
+import java.util.Set;
 import net.runelite.api.coords.WorldPoint;
 
 /**
- * Generates each {@link Leg}'s Route offline from the Shortest Path collision data in test
- * resources, and writes {@code routes.json}. Run it with {@code ./gradlew generateRoutes}.
+ * Generates each {@link Leg}'s Route per {@link AgilityTier} offline from the Shortest Path
+ * collision data in test resources, and writes {@code routes.json}. Run it with
+ * {@code ./gradlew generateRoutes}.
  *
- * <p>Each gap between consecutive waypoints is walked with a deterministic A*: 8 directions, a
+ * <p>The only hops are the shortcuts the Leg names, on the tiers it takes them. Every other gap
+ * between consecutive stops is walked with a deterministic A*: 8 directions, a
  * diagonal step only when both side steps are open (Shortest Path's rule). A Route always has the
  * fewest steps; among those it takes the one with the fewest diagonal steps, so lines run straight
  * where they can. Neighbours are always tried in the same order. Ties in the open set break on
@@ -27,8 +30,6 @@ final class RouteGenerator
 {
 	static final String SOURCE = "shortest-path a640a09";
 	static final String RESOURCE = "/com/zeahrchelper/routes.json";
-	static final int MIN_AGILITY = 1;
-	static final int MAX_AGILITY = 99;
 
 	/** Neighbour order: N, NE, E, SE, S, SW, W, NW, as in Shortest Path's walking mask. */
 	private static final int[] DX = {0, 1, 1, 1, 0, -1, -1, -1};
@@ -61,13 +62,45 @@ final class RouteGenerator
 		}
 		Path out = Path.of(args[0]);
 		Files.write(out, new RouteGenerator(CollisionData.load()).json().getBytes(StandardCharsets.UTF_8));
-		System.out.println("Wrote " + Leg.values().length + " routes to " + out);
+		System.out.println("Wrote the Routes of " + Leg.values().length + " Legs to " + out);
 	}
 
-	/** The walking Route for a Leg: its waypoints joined tile by tile. */
-	List<WorldPoint> route(Leg leg)
+	/** The Route for a Leg on a tier: its stops joined tile by tile, hopping each shortcut the tier allows. */
+	List<WorldPoint> route(Leg leg, AgilityTier tier)
 	{
-		return walk(leg.getWaypoints());
+		return route(leg, tier, Set.of());
+	}
+
+	/**
+	 * As {@link #route(Leg, AgilityTier)}, but walking past the {@code skipped} shortcuts as if the tier
+	 * didn't allow them. Used to check offline that each shortcut a Leg names shortens its walk.
+	 */
+	List<WorldPoint> route(Leg leg, AgilityTier tier, Set<AgilityShortcut> skipped)
+	{
+		List<WorldPoint> tiles = new ArrayList<>();
+		for (Leg.Stop stop : leg.getStops())
+		{
+			AgilityShortcut shortcut = stop.getShortcut();
+			if (!stop.usedOn(tier) || shortcut != null && skipped.contains(shortcut))
+			{
+				continue;
+			}
+			WorldPoint entry = stop.entry();
+			if (tiles.isEmpty())
+			{
+				tiles.add(entry);
+			}
+			else
+			{
+				List<WorldPoint> gap = walk(List.of(tiles.get(tiles.size() - 1), entry));
+				tiles.addAll(gap.subList(1, gap.size()));
+			}
+			if (shortcut != null)
+			{
+				tiles.add(stop.exit());
+			}
+		}
+		return tiles;
 	}
 
 	/** Joins consecutive waypoints with walked tiles; fails loudly if any gap can't be walked. */
@@ -90,35 +123,55 @@ final class RouteGenerator
 		return tiles;
 	}
 
-	/** The whole Route resource as compact JSON, one walking Route per Leg in {@link Leg} order. */
+	/**
+	 * The whole Route resource as compact JSON, in {@link Leg} order. Each Leg has one entry per run
+	 * of neighbouring tiers that give the same Route, covering those tiers' whole Agility range.
+	 */
 	String json()
 	{
 		StringBuilder sb = new StringBuilder();
 		sb.append("{\"source\":\"").append(SOURCE).append("\",\"routes\":[");
-		Leg[] legs = Leg.values();
-		for (int l = 0; l < legs.length; l++)
+		boolean first = true;
+		AgilityTier[] tiers = AgilityTier.values();
+		for (Leg leg : Leg.values())
 		{
-			if (l > 0)
+			int t = 0;
+			while (t < tiers.length)
 			{
-				sb.append(',');
-			}
-			sb.append("{\"leg\":\"").append(legs[l].name())
-				.append("\",\"minAgility\":").append(MIN_AGILITY)
-				.append(",\"maxAgility\":").append(MAX_AGILITY)
-				.append(",\"tiles\":[");
-			List<WorldPoint> tiles = route(legs[l]);
-			for (int t = 0; t < tiles.size(); t++)
-			{
-				if (t > 0)
+				List<WorldPoint> tiles = route(leg, tiers[t]);
+				int last = t;
+				while (last + 1 < tiers.length && route(leg, tiers[last + 1]).equals(tiles))
+				{
+					last++;
+				}
+				if (!first)
 				{
 					sb.append(',');
 				}
-				sb.append(tiles.get(t).getX()).append(',').append(tiles.get(t).getY());
+				first = false;
+				appendEntry(sb, leg, tiers[t].getMinAgility(), tiers[last].getMaxAgility(), tiles);
+				t = last + 1;
 			}
-			sb.append("]}");
 		}
 		sb.append("]}\n");
 		return sb.toString();
+	}
+
+	private static void appendEntry(StringBuilder sb, Leg leg, int minAgility, int maxAgility, List<WorldPoint> tiles)
+	{
+		sb.append("{\"leg\":\"").append(leg.name())
+			.append("\",\"minAgility\":").append(minAgility)
+			.append(",\"maxAgility\":").append(maxAgility)
+			.append(",\"tiles\":[");
+		for (int i = 0; i < tiles.size(); i++)
+		{
+			if (i > 0)
+			{
+				sb.append(',');
+			}
+			sb.append(tiles.get(i).getX()).append(',').append(tiles.get(i).getY());
+		}
+		sb.append("]}");
 	}
 
 	private List<WorldPoint> search(WorldPoint from, WorldPoint to)
