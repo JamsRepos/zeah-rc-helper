@@ -14,6 +14,8 @@ public class RouteSelectorTest
 	private static final RouteCatalogue CATALOGUE = loadedCatalogue();
 	private static final WorldPoint SOUTH = ZeahRcArea.RUNESTONE_SOUTH;
 	private static final WorldPoint NORTH = ZeahRcArea.RUNESTONE_NORTH;
+	/** Where the road in from Arceuus enters the area. */
+	private static final WorldPoint WEST_EDGE = new WorldPoint(1651, 3878, 0);
 
 	@Test
 	public void eachNormalTripStepFromItsLegStartGivesTheLegInTheSpecTable()
@@ -113,6 +115,38 @@ public class RouteSelectorTest
 			assertLeg(Leg.BLOOD_TO_MINE_NORTH, RotationStep.MINE_SECOND, RcMode.BLOOD, NORTH,
 				ZeahRcArea.BLOOD_ALTAR_STAND, tier.getMinAgility());
 		}
+	}
+
+	@Test
+	public void arrivingFromTheWestEdgeFarFromEveryRouteTakesTheLegFromTheDarkAltar()
+	{
+		// Back from a teleport at 73+: Blood's Route to the mine takes the west scramble, so every
+		// mine Route is 66+ tiles off. The road in passes the Dark Altar, however near the Blood
+		// Altar looks through the rock.
+		for (int agility : new int[]{73, 99})
+		{
+			for (RcMode mode : new RcMode[]{RcMode.BLOOD, RcMode.SOUL})
+			{
+				assertLeg(Leg.DARK_TO_MINE_SOUTH, RotationStep.MINE_FIRST, mode, SOUTH, WEST_EDGE, agility);
+				assertLeg(Leg.DARK_TO_MINE_NORTH, RotationStep.MINE_FIRST, mode, NORTH, WEST_EDGE, agility);
+				assertLeg(Leg.DARK_TO_MINE_SOUTH, RotationStep.RETURN_TO_MINE, mode, SOUTH, WEST_EDGE, agility);
+			}
+		}
+	}
+
+	@Test
+	public void arrivingNearARouteStillTakesTheNearestOne()
+	{
+		// Below 73, Blood's Route to the mine walks the west road, 8 tiles from the edge.
+		assertLeg(Leg.BLOOD_TO_MINE_SOUTH, RotationStep.MINE_FIRST, RcMode.BLOOD, SOUTH, WEST_EDGE, 1);
+		assertLeg(Leg.BLOOD_TO_MINE_NORTH, RotationStep.MINE_FIRST, RcMode.SOUL, NORTH, WEST_EDGE, 72);
+	}
+
+	@Test
+	public void headingForTheDarkAltarFromFarAwayStillTakesTheNearestRoute()
+	{
+		// No Leg to the Dark Altar starts there. Both are 67 tiles off, so the first in Leg order.
+		assertLeg(Leg.MINE_SOUTH_TO_DARK, RotationStep.GO_DARK_FIRST, RcMode.BLOOD, SOUTH, WEST_EDGE, 99);
 	}
 
 	@Test
