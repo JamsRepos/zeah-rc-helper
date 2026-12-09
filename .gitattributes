@@ -1,0 +1,6 @@
+# Checkstyle and .editorconfig expect LF. Pin it here so a Windows checkout with
+# core.autocrlf=true doesn't turn every file CRLF and fail the build.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
+*.jar binary
