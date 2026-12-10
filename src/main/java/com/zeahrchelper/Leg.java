@@ -15,17 +15,23 @@ import net.runelite.api.coords.WorldPoint;
  */
 public enum Leg
 {
-	/** East scramble out of the mine pocket; from 69 the north scramble instead (83 steps, not 115). */
+	/**
+	 * East scramble out of the mine pocket; from 69 the north scramble instead (83 steps, not 115).
+	 * Hugs the ridge's south wall into the Dark Altar, along y 3878 from x 1722, so the scene
+	 * reload on the way fires as far south as the rock allows and keeps the Blood Altar loaded.
+	 */
 	MINE_SOUTH_TO_DARK(ZeahRcArea.DARK_ALTAR,
 		at(ZeahRcArea.MINE_STAND),
 		hop(AgilityShortcut.EAST_52).until(AgilityShortcut.NORTH_69),
 		hop(AgilityShortcut.NORTH_69),
+		at(1722, 3878),
 		at(ZeahRcArea.DARK_APPROACH),
 		at(ZeahRcArea.DARK_ALTAR)),
-	// EAST_52 left out: it walks 145 steps, not 132.
+	// EAST_52 left out: it walks 145 steps, not 132. Hugs the wall as MINE_SOUTH_TO_DARK does.
 	MINE_NORTH_TO_DARK(ZeahRcArea.DARK_ALTAR,
 		at(ZeahRcArea.NORTH_RUNESTONE_STAND),
 		hop(AgilityShortcut.NORTH_69),
+		at(1722, 3878),
 		at(ZeahRcArea.DARK_APPROACH),
 		at(ZeahRcArea.DARK_ALTAR)),
 	/** East scramble into the mine pocket; from 69 the north scramble instead (79 steps, not 111). */
