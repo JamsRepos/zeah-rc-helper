@@ -1,5 +1,6 @@
 package com.zeahrchelper;
 
+import com.google.inject.Binder;
 import com.google.inject.Provides;
 import com.zeahrchelper.overlay.EssenceOutlineOverlay;
 import com.zeahrchelper.overlay.FragmentStackOverlay;
@@ -373,6 +374,12 @@ public class ZeahRcHelperPlugin extends Plugin
 	{
 		// LOGGED_IN may have read the previous profile; ConfigManager can switch to this account's after it.
 		clientThread.invoke(rotationHelper::onProfileChanged);
+	}
+
+	@Override
+	public void configure(Binder binder)
+	{
+		binder.bind(TripProgress.Store.class).to(ProfileTripStore.class);
 	}
 
 	@Provides

@@ -1,6 +1,7 @@
 package com.zeahrchelper;
 
 import javax.annotation.Nullable;
+import javax.inject.Inject;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
@@ -36,6 +37,7 @@ final class TripProgress
 	private boolean secondLoadReached;
 	private long account = NO_ACCOUNT;
 
+	@Inject
 	TripProgress(Store store)
 	{
 		this.store = store;

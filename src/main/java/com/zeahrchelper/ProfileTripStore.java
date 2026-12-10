@@ -1,6 +1,7 @@
 package com.zeahrchelper;
 
 import javax.annotation.Nullable;
+import javax.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.client.config.ConfigManager;
 
@@ -12,6 +13,7 @@ final class ProfileTripStore implements TripProgress.Store
 
 	private final ConfigManager configManager;
 
+	@Inject
 	ProfileTripStore(ConfigManager configManager)
 	{
 		this.configManager = configManager;

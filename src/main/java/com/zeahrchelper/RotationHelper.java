@@ -13,7 +13,6 @@ import net.runelite.api.Skill;
 import net.runelite.api.TileObject;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.WorldPoint;
-import net.runelite.client.config.ConfigManager;
 
 @Slf4j
 @Singleton
@@ -58,7 +57,7 @@ public class RotationHelper
 		SceneTracker sceneTracker,
 		RcPathRouter pathRouter,
 		SessionStats sessionStats,
-		ConfigManager configManager)
+		TripProgress trip)
 	{
 		this.client = client;
 		this.config = config;
@@ -67,7 +66,7 @@ public class RotationHelper
 		this.sceneTracker = sceneTracker;
 		this.pathRouter = pathRouter;
 		this.sessionStats = sessionStats;
-		this.trip = new TripProgress(new ProfileTripStore(configManager));
+		this.trip = trip;
 	}
 
 	/** Plugin start or stop: forget the Trip in memory; the account's saved Second Load stays. */
