@@ -186,7 +186,7 @@ public interface ZeahRcHelperConfig extends Config
 	@ConfigItem(
 		keyName = "bloodEssenceLowCharges",
 		name = "Low essence charges",
-		description = "Warn when activated blood essence is at or below this many charges",
+		description = "Warn when activated blood essence is at or below this many charges, and send the blood essence notification once when it drops to this level. 0 turns that notification off",
 		section = reminderSection,
 		position = 3
 	)
@@ -198,7 +198,7 @@ public interface ZeahRcHelperConfig extends Config
 	@ConfigItem(
 		keyName = "bloodEssenceNotification",
 		name = "Blood essence notification",
-		description = "Notify you when you're crafting blood runes in the area without an active blood essence",
+		description = "Notify you when you're crafting blood runes in the area without an active blood essence, and once when it runs low on charges",
 		section = reminderSection,
 		position = 4
 	)
