@@ -78,6 +78,8 @@ After completing a task, do not declare it done. Instead:
 3. Tell the user *what to test* — the specific behavior you changed, the golden path, and any edge cases worth exercising.
 4. Wait for the user to confirm the feature works in-game before considering the task complete. A clean JVM start is not a passing test.
 
+When the user reports in-game behaviour, read the `./gradlew run` task output first: the plugin's debug log (step changes, Route picks, Join fallbacks) lands there.
+
 # Plugin Hub Rules
 
 Before designing a feature, check it against the Plugin Hub rules & restrictions in `CODING_STANDARDS.md` (forbidden language features; boss, PvP, menu, interface, input, data and content restrictions). A plugin that breaks one is rejected from the hub.
