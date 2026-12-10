@@ -8,7 +8,6 @@ import com.zeahrchelper.overlay.NextClickOverlay;
 import com.zeahrchelper.overlay.PathMinimapOverlay;
 import com.zeahrchelper.overlay.StatusOverlay;
 import javax.inject.Inject;
-import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
 import net.runelite.api.Constants;
@@ -103,8 +102,7 @@ public class ZeahRcHelperPlugin extends Plugin
 	@Inject
 	private EssenceAlerts essenceAlerts;
 
-	/** The latest blood essence outcome's flag: watching, and no essence is active. */
-	@Getter
+	/** The latest {@link EssenceAlerts} outcome's no-active flag, for the overlays. */
 	private boolean noActiveEssence;
 
 	/** Last tick's inventory and tile, for the Idle observation. */
@@ -155,6 +153,12 @@ public class ZeahRcHelperPlugin extends Plugin
 		rotationHelper.update();
 		observeIdle();
 		observeEssence();
+	}
+
+	/** Watching blood essence, and none is active, as of the latest tick. */
+	public boolean isNoActiveEssence()
+	{
+		return noActiveEssence;
 	}
 
 	/** Runs after the rotation update, so the snapshot and resolved mode are this tick's. */
