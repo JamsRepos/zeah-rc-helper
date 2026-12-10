@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import org.junit.Test;
 
@@ -223,16 +224,25 @@ public class EssenceAlertsTest
 	}
 
 	@Test
-	public void aCountAboveTheThresholdReArmsTheLowChargesAlert()
+	public void aFreshEssenceAboveTheThresholdReArmsTheLowChargesAlert()
 	{
 		alerts.observe(active().charges(105).build());
 		EssenceAlerts.Outcome first = alerts.observe(active().charges(90).build());
-		alerts.observe(active().charges(1000).build());
-		alerts.observe(active().charges(101).build());
-		EssenceAlerts.Outcome second = alerts.observe(active().charges(100).build());
+		alerts.observe(active().charges(45).build());
+		// It crumbles; the player activates a fresh one and crafts it down past the threshold.
+		alerts.observe(inactive().build());
+		List<String> freshAlerts = new ArrayList<>();
+		for (int charges = 1000; charges >= 50; charges -= 50)
+		{
+			String alert = alerts.observe(active().charges(charges).build()).getAlert();
+			if (alert != null)
+			{
+				freshAlerts.add(alert);
+			}
+		}
 
 		assertEquals("Zeah RC: Blood essence low (90 charges)", first.getAlert());
-		assertEquals("Zeah RC: Blood essence low (100 charges)", second.getAlert());
+		assertEquals(Collections.singletonList("Zeah RC: Blood essence low (100 charges)"), freshAlerts);
 	}
 
 	@Test
