@@ -308,7 +308,7 @@ public class RotationLogicTest
 	{
 		return new InventorySnapshot(
 			0, 0, 0, SLOTS - 1, true, true, false, false, true, false, -1, true,
-			false, bloodRunes, 0, false);
+			false, bloodRunes, 0, false, true);
 	}
 
 	/** A fresh Check just confirmed this exact count. */
@@ -323,6 +323,6 @@ public class RotationLogicTest
 		int used = dense + dark + (fragments > 0 ? 1 : 0);
 		return new InventorySnapshot(
 			dense, dark, fragments, SLOTS - used, true, true, false, false, true, false, -1, fragmentsKnown,
-			fragments > 0, 0, 0, checkConfirmed);
+			fragments > 0, 0, 0, checkConfirmed, true);
 	}
 }

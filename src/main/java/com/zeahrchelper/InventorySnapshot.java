@@ -26,4 +26,6 @@ public class InventorySnapshot
 	int soulRunes;
 	/** True once an explicit Check has confirmed the current fragment count this trip. */
 	boolean fragmentsCheckConfirmed;
+	/** False before the inventory container has arrived, when it reads as 28 empty slots. */
+	boolean inventoryLoaded;
 }

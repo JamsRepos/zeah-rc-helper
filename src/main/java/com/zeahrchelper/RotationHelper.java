@@ -36,7 +36,7 @@ public class RotationHelper
 
 	@Getter
 	private InventorySnapshot snapshot = new InventorySnapshot(
-		0, 0, 0, 28, false, false, false, false, false, false, -1, true, false, 0, 0, false);
+		0, 0, 0, 28, false, false, false, false, false, false, -1, true, false, 0, 0, false, false);
 
 	@Getter
 	private RcMode resolvedMode = RcMode.BLOOD;
