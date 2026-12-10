@@ -222,15 +222,13 @@ public class SceneTracker
 	}
 
 	/**
-	 * True once the Blood Altar GameObject has actually spawned, or its tile lies inside the base
-	 * 104x104 scene (not the extended band) as a fallback for before its spawn event has fired.
+	 * One-click (see GLOSSARY.md): true only while the Blood Altar's tile lies inside the loaded
+	 * 104x104 scene. A spawned altar object doesn't count: with GPU extended map loading it can spawn
+	 * in the extended band, visible but not clickable. Checked fresh each call, so it follows every
+	 * reload, hop, teleport and login.
 	 */
 	public boolean isBloodAltarInScene()
 	{
-		if (bloodAltar != null)
-		{
-			return true;
-		}
 		WorldView wv = client.getTopLevelWorldView();
 		if (wv == null)
 		{

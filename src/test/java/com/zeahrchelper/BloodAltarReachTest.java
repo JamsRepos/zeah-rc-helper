@@ -51,6 +51,17 @@ public class BloodAltarReachTest
 	}
 
 	@Test
+	public void goAltarWalkWithinReachWhenAltarOnlyInExtendedBand()
+	{
+		// GPU extended map loading can spawn the altar outside the loaded scene: visible, not clickable.
+		assertEquals(46, BloodAltarReach.reachTo(MINE_EDGE_IN));
+		assertEquals(BloodAltarReach.State.WALK, at(MINE_EDGE_IN, false));
+		assertEquals(BloodAltarReach.State.WALK, at(SOUTH_OF_DARK_ALTAR, false));
+		assertEquals(BloodAltarReach.State.WALK,
+			BloodAltarReach.evaluate(RotationStep.GO_ALTAR, RcMode.BLOOD, SOUTH_OF_DARK_ALTAR, false, true));
+	}
+
+	@Test
 	public void otherStepsAndSoulsDoNotApply()
 	{
 		assertEquals(BloodAltarReach.State.NONE,
