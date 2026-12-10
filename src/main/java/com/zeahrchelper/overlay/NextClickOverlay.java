@@ -36,6 +36,8 @@ public class NextClickOverlay extends Overlay
 	private static final Stroke PATH_OUTLINE = new BasicStroke(5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
 	private static final Stroke PATH_LINE = new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
 	private static final Stroke MARKER_OUTLINE = new BasicStroke(2.5f);
+	private static final String RELOG_HINT_LABEL = "Relog here";
+	private static final Color RELOG_HINT_COLOR = Color.YELLOW;
 
 	private final Client client;
 	private final ZeahRcHelperConfig config;
@@ -82,8 +84,36 @@ public class NextClickOverlay extends Overlay
 			{
 				renderTile(graphics, action.getHighlightTile(), base, hint);
 			}
+			renderRelogHint(graphics, action.getRelogHintTile());
 		}
 		return null;
+	}
+
+	/** Outlines the tile where relogging restores One-click, with its label. */
+	private void renderRelogHint(Graphics2D graphics, WorldPoint tile)
+	{
+		LocalPoint local = sceneLocal(tile);
+		if (local == null)
+		{
+			return;
+		}
+		Polygon poly = Perspective.getCanvasTilePoly(client, local);
+		if (poly != null)
+		{
+			OverlayUtil.renderPolygon(graphics, poly, RELOG_HINT_COLOR);
+		}
+		renderHint(graphics, local, client.getTopLevelWorldView().getPlane(), RELOG_HINT_LABEL, RELOG_HINT_COLOR);
+	}
+
+	/** The tile's position in the loaded scene, or null when there's no tile or it isn't loaded. */
+	private LocalPoint sceneLocal(WorldPoint tile)
+	{
+		WorldView worldView = client.getTopLevelWorldView();
+		if (tile == null || worldView == null)
+		{
+			return null;
+		}
+		return LocalPoint.fromWorld(worldView, tile);
 	}
 
 	/**
@@ -184,16 +214,7 @@ public class NextClickOverlay extends Overlay
 
 	private void renderTile(Graphics2D graphics, WorldPoint tile, Color color, String hint)
 	{
-		if (tile == null)
-		{
-			return;
-		}
-		WorldView worldView = client.getTopLevelWorldView();
-		if (worldView == null)
-		{
-			return;
-		}
-		LocalPoint local = LocalPoint.fromWorld(worldView, tile);
+		LocalPoint local = sceneLocal(tile);
 		if (local == null)
 		{
 			return;
@@ -207,7 +228,7 @@ public class NextClickOverlay extends Overlay
 		if (hint != null)
 		{
 			renderFilledMarker(graphics, poly, color);
-			renderHint(graphics, local, worldView.getPlane(), hint, color);
+			renderHint(graphics, local, client.getTopLevelWorldView().getPlane(), hint, color);
 			return;
 		}
 

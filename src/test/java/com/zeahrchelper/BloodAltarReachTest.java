@@ -2,6 +2,8 @@ package com.zeahrchelper;
 
 import net.runelite.api.coords.WorldPoint;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 public class BloodAltarReachTest
@@ -70,6 +72,54 @@ public class BloodAltarReachTest
 			BloodAltarReach.evaluate(RotationStep.GO_ALTAR, RcMode.SOUL, SOUTH_OF_DARK_ALTAR, true));
 		assertEquals(BloodAltarReach.State.NONE,
 			BloodAltarReach.evaluate(RotationStep.GO_ALTAR, RcMode.BLOOD, null, true));
+	}
+
+	@Test
+	public void relogHintShowsOnTheWayToTheAltarWhenOneClickIsLost()
+	{
+		assertTrue(BloodAltarReach.showsRelogHint(RotationStep.GO_ALTAR, RcMode.BLOOD, DARK_ALTAR, false));
+	}
+
+	@Test
+	public void relogHintHiddenWhileOneClickIsPresent()
+	{
+		assertFalse(BloodAltarReach.showsRelogHint(RotationStep.GO_ALTAR, RcMode.BLOOD, DARK_ALTAR, true));
+	}
+
+	@Test
+	public void relogHintShowsWhenArrivingToVenerateTheSecondLoad()
+	{
+		assertTrue(BloodAltarReach.showsRelogHint(RotationStep.GO_DARK_SECOND, RcMode.BLOOD, DARK_ALTAR, false));
+	}
+
+	@Test
+	public void relogHintHiddenOnTheFirstLoad()
+	{
+		assertFalse(BloodAltarReach.showsRelogHint(RotationStep.GO_DARK_FIRST, RcMode.BLOOD, DARK_ALTAR, false));
+	}
+
+	@Test
+	public void relogHintHiddenInSoulMode()
+	{
+		for (RotationStep step : RotationStep.values())
+		{
+			assertFalse(step.name(), BloodAltarReach.showsRelogHint(step, RcMode.SOUL, DARK_ALTAR, false));
+		}
+	}
+
+	@Test
+	public void relogHintOnlyWithinTwelveTilesOfTheDarkAltar()
+	{
+		WorldPoint edge = DARK_ALTAR.dy(-12);
+		WorldPoint pastEdge = DARK_ALTAR.dy(-13);
+		assertTrue(BloodAltarReach.showsRelogHint(RotationStep.GO_ALTAR, RcMode.BLOOD, edge, false));
+		assertFalse(BloodAltarReach.showsRelogHint(RotationStep.GO_ALTAR, RcMode.BLOOD, pastEdge, false));
+	}
+
+	@Test
+	public void relogHintHiddenWithoutAPlayerTile()
+	{
+		assertFalse(BloodAltarReach.showsRelogHint(RotationStep.GO_ALTAR, RcMode.BLOOD, null, false));
 	}
 
 	private static BloodAltarReach.State at(WorldPoint tile, boolean altarInScene)

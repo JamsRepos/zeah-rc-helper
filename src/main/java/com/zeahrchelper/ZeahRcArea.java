@@ -102,8 +102,12 @@ public final class ZeahRcArea
 
 	public static boolean isAtDarkAltar(Client client)
 	{
-		WorldPoint loc = player(client);
-		return loc != null && loc.distanceTo(DARK_ALTAR) <= 12;
+		return isAtDarkAltar(player(client));
+	}
+
+	public static boolean isAtDarkAltar(WorldPoint tile)
+	{
+		return tile != null && tile.distanceTo(DARK_ALTAR) <= 12;
 	}
 
 	public static boolean isAtBloodAltar(Client client)

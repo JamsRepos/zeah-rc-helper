@@ -56,6 +56,18 @@ public final class BloodAltarReach
 		return State.STAND_THEN_CLICK;
 	}
 
+	/**
+	 * Whether to tell the player that One-click is lost and where relogging restores it: on a Blood
+	 * Trip, beside the Dark Altar for the Second Load or the walk to the altar, with the altar unloaded.
+	 */
+	static boolean showsRelogHint(RotationStep step, RcMode rune, WorldPoint tile, boolean altarInScene)
+	{
+		return rune == RcMode.BLOOD
+			&& (step == RotationStep.GO_DARK_SECOND || step == RotationStep.GO_ALTAR)
+			&& ZeahRcArea.isAtDarkAltar(tile)
+			&& !altarInScene;
+	}
+
 	/** Chebyshev distance from a tile to the nearest tile of the Blood Altar's footprint. */
 	static int reachTo(WorldPoint tile)
 	{

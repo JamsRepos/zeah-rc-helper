@@ -18,10 +18,15 @@ public class HelperAction
 	Color color;
 	/** Short canvas label on the highlight (e.g. "Stand Here", "Click Here"). */
 	String worldHint;
+	/**
+	 * Tile to label "Relog here" while One-click is lost at the Dark Altar, or null. Separate from
+	 * {@link #worldHint}, which is drawn on the next-click highlight rather than this tile.
+	 */
+	WorldPoint relogHintTile;
 
 	public static HelperAction idle()
 	{
 		return new HelperAction(
-			RotationStep.IDLE, "Waiting…", Collections.emptyList(), null, null, Color.GRAY, null);
+			RotationStep.IDLE, "Waiting…", Collections.emptyList(), null, null, Color.GRAY, null, null);
 	}
 }

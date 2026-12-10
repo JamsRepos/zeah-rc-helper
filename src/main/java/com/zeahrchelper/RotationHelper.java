@@ -21,6 +21,8 @@ public class RotationHelper
 	private static final int SOUL_LEVEL = 90;
 	private static final int AT_ALTAR_TILES = 12;
 	private static final int NEAR_ALTAR_TILES = 24;
+	private static final String RELOG_HINT_DETAIL =
+		"Blood Altar not loaded: log out and back in here to click it from the Dark Altar";
 
 	private final Client client;
 	private final ZeahRcHelperConfig config;
@@ -253,14 +255,16 @@ public class RotationHelper
 				joinSearch);
 		}
 		RcPathRouter.ClickTarget click = nextClick(step, destination, path, start, inMinePocket, altarReach);
+		boolean relogHint = BloodAltarReach.showsRelogHint(step, resolvedMode, start, bloodAltarInScene);
 		currentAction = new HelperAction(
 			step,
-			detailFor(step, altarReach),
+			relogHint ? RELOG_HINT_DETAIL : detailFor(step, altarReach),
 			path,
 			click.getObject(),
 			click.getTile(),
 			colorFor(step),
-			worldHintFor(altarReach));
+			worldHintFor(altarReach),
+			relogHint ? ZeahRcArea.DARK_APPROACH : null);
 	}
 
 	/** Which of the two runestones the object is, or null for none. */
