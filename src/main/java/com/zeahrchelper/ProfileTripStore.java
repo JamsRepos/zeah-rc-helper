@@ -1,9 +1,11 @@
 package com.zeahrchelper;
 
 import javax.annotation.Nullable;
+import lombok.extern.slf4j.Slf4j;
 import net.runelite.client.config.ConfigManager;
 
 /** Saves the Second-Load-reached flag on the logged-in account's RS profile. */
+@Slf4j
 final class ProfileTripStore implements TripProgress.Store
 {
 	static final String KEY_SECOND_LOAD_REACHED = "secondLoadReached";
@@ -26,6 +28,7 @@ final class ProfileTripStore implements TripProgress.Store
 		}
 		catch (Exception ex)
 		{
+			log.debug("Could not read {} from the RS profile; treating it as unset", KEY_SECOND_LOAD_REACHED, ex);
 			return null;
 		}
 	}
@@ -37,8 +40,9 @@ final class ProfileTripStore implements TripProgress.Store
 		{
 			configManager.setRSProfileConfiguration(ZeahRcHelperConfig.GROUP, KEY_SECOND_LOAD_REACHED, value);
 		}
-		catch (Exception ignored)
+		catch (Exception ex)
 		{
+			log.debug("Could not save {}={} to the RS profile", KEY_SECOND_LOAD_REACHED, value, ex);
 		}
 	}
 }
