@@ -31,8 +31,9 @@ public final class ZeahRcArea
 	public static final WorldPoint BLOOD_ALTAR_STAND = new WorldPoint(1717, 3827, 0);
 	/**
 	 * Where to reach before touching the Dark Altar on a blood trip: four tiles south of it. The
-	 * scene rebuild then fires here and keeps the Blood Altar loaded. Also the nearest tile to the
-	 * Dark Altar from which the Blood Altar can still be clicked.
+	 * nearest tile to the Dark Altar from which the Blood Altar can still be clicked, and where a
+	 * relog restores One-click (one on the Dark Altar's own tile doesn't). The walk in from the mine
+	 * reloads the scene before here, at x 1727 or 1719; see ADR-0003.
 	 */
 	public static final WorldPoint DARK_APPROACH = new WorldPoint(1718, 3878, 0);
 	public static final WorldPoint SOUL_ALTAR = new WorldPoint(1815, 3854, 0);
