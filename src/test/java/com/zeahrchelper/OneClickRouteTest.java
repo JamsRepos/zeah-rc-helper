@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.runelite.api.coords.WorldPoint;
 import static org.junit.Assert.assertTrue;
@@ -30,7 +31,8 @@ public class OneClickRouteTest
 	 * row up to 3876, and x 1724-1729 up to 3878, so no walk to the Dark Altar crosses those columns
 	 * south of y 3879 (3878 at x 1719). Round the ridge to the south is 467 tiles, not 84-166, and
 	 * reloads at (1686, 3880), losing the altar anyway. Their Routes must still reload against the
-	 * wall: on the southmost open tile of the column, the safest the geometry allows.
+	 * wall, unable to step south: the safest the geometry allows. Listed tier by tier, so a tier
+	 * whose geometry changes can be taken off and held to the margin again.
 	 */
 	private static final Set<AgilityTier> RELOG_HINT_ONLY = EnumSet.of(
 		AgilityTier.TIER_1, AgilityTier.TIER_2, AgilityTier.TIER_3, AgilityTier.TIER_4, AgilityTier.TIER_5);
@@ -46,9 +48,10 @@ public class OneClickRouteTest
 		List<String> failures = new ArrayList<>();
 		for (AgilityTier tier : AgilityTier.values())
 		{
+			Map<WorldPoint, Set<SceneRebuild.Base>> basesAtTheMine = basesLeftAtTheMine(tier);
 			for (Leg leg : MINE_TO_DARK)
 			{
-				for (SceneRebuild.Base start : basesLeftAtTheMine(tier, leg.start()))
+				for (SceneRebuild.Base start : basesAtTheMine.get(leg.start()))
 				{
 					String failure = check(leg, tier, start);
 					if (failure != null)
@@ -93,6 +96,7 @@ public class OneClickRouteTest
 	{
 		List<WorldPoint> route = GENERATOR.route(leg, tier);
 		List<SceneRebuild.Base> bases = SceneRebuild.walk(start, route);
+		String from = leg + " on " + tier + " from " + start + ": ";
 		SceneRebuild.Base before = start;
 		for (int i = 0; i < route.size(); i++)
 		{
@@ -102,30 +106,30 @@ public class OneClickRouteTest
 			{
 				if (!RELOG_HINT_ONLY.contains(tier) || tile.getY() > LAST_SAFE_Y)
 				{
-					return leg + " on " + tier + " from " + start + ": reloads at " + tile + ", north of y "
+					return from + "reloads at " + tile + ", north of y "
 						+ (RELOG_HINT_ONLY.contains(tier) ? LAST_SAFE_Y : MAX_RELOAD_Y);
 				}
-				if (COLLISION.isWalkable(tile.dy(-1)))
+				if (COLLISION.canStep(tile, 0, -1))
 				{
-					return leg + " on " + tier + " from " + start + ": reloads at " + tile
-						+ ", not against the wall: " + tile.dy(-1) + " is open";
+					return from + "reloads at " + tile + ", not against the wall: it can step south";
 				}
 			}
 			before = after;
 		}
 		if (!before.hasBloodAltar())
 		{
-			return leg + " on " + tier + " from " + start + ": arrives at base " + before + " without the Blood Altar";
+			return from + "arrives at base " + before + " without the Blood Altar";
 		}
 		return null;
 	}
 
 	/**
-	 * Every base a Trip can leave at the stand: a login there, or what the walks into the mine leave
-	 * there (back from the Dark Altar, back from the Blood Altar, across the pocket from the other
-	 * runestone), from every base those walks can start from, until no new base turns up.
+	 * Every base a Trip can leave at each runestone's stand tile: a login there, or what the walks
+	 * into the mine leave there (back from the Dark Altar, back from the Blood Altar, across the
+	 * pocket from the other runestone), from every base those walks can start from, until no new
+	 * base turns up.
 	 */
-	private static Set<SceneRebuild.Base> basesLeftAtTheMine(AgilityTier tier, WorldPoint stand)
+	private static Map<WorldPoint, Set<SceneRebuild.Base>> basesLeftAtTheMine(AgilityTier tier)
 	{
 		Set<SceneRebuild.Base> south = new LinkedHashSet<>();
 		Set<SceneRebuild.Base> north = new LinkedHashSet<>();
@@ -165,7 +169,7 @@ public class OneClickRouteTest
 				grew |= north.add(walk(Leg.BLOOD_TO_MINE_NORTH, tier, base));
 			}
 		}
-		return stand.equals(ZeahRcArea.MINE_STAND) ? south : north;
+		return Map.of(ZeahRcArea.MINE_STAND, south, ZeahRcArea.NORTH_RUNESTONE_STAND, north);
 	}
 
 	/** The base after walking the Leg's Route on the tier from {@code start}. */
