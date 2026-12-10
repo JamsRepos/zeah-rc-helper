@@ -246,6 +246,52 @@ public class RotationLogicTest
 		assertEquals(true, RotationLogic.keepsSecondLoadReached(carrying(0, 13, 0)));
 	}
 
+	@Test
+	public void restoredSecondLoadWithOnlyFragmentsGoesToTheAltar()
+	{
+		// After a relog lastStep is IDLE; the restored flag alone must point to the altar.
+		assertEquals(RotationStep.GO_ALTAR,
+			RotationLogic.infer(carryingUnknown(0, 0, 200), false, false, false, RotationStep.IDLE, true));
+		assertEquals(RotationStep.GO_ALTAR,
+			RotationLogic.infer(carryingUnknown(0, 0, 200), false, false, true, RotationStep.IDLE, true));
+	}
+
+	@Test
+	public void restoredSecondLoadMidChiselGoesToTheAltar()
+	{
+		assertEquals(RotationStep.GO_ALTAR,
+			RotationLogic.infer(carryingUnknown(0, 12, 60), false, false, false, RotationStep.IDLE, true));
+	}
+
+	@Test
+	public void restoredSecondLoadWithOnlyDarkBlocksChiselsAtTheAltar()
+	{
+		assertEquals(RotationStep.CHISEL_AT_ALTAR,
+			RotationLogic.infer(carrying(0, 13, 0), true, true, false, RotationStep.IDLE, true));
+		assertEquals(RotationStep.GO_ALTAR,
+			RotationLogic.infer(carrying(0, 13, 0), false, false, false, RotationStep.IDLE, true));
+	}
+
+	@Test
+	public void restoredSecondLoadWithOnlyFragmentsAtTheAltarCrafts()
+	{
+		assertEquals(RotationStep.CRAFT_FRAGMENTS,
+			RotationLogic.infer(carryingUnknown(0, 0, 200), true, true, false, RotationStep.IDLE, true));
+	}
+
+	@Test
+	public void nothingRestoredReadsTheSameShapesAsTheFirstLoad()
+	{
+		assertEquals(RotationStep.CHISEL_AND_RETURN,
+			RotationLogic.infer(carryingUnknown(0, 12, 60), false, false, false, RotationStep.IDLE, false));
+		assertEquals(RotationStep.GO_ALTAR,
+			RotationLogic.infer(carryingUnknown(0, 12, 60), false, true, false, RotationStep.IDLE, false));
+		assertEquals(RotationStep.RETURN_TO_MINE,
+			RotationLogic.infer(carryingUnknown(0, 0, 100), false, false, false, RotationStep.IDLE, false));
+		assertEquals(RotationStep.MINE_SECOND,
+			RotationLogic.infer(carryingUnknown(0, 0, 100), false, false, true, RotationStep.IDLE, false));
+	}
+
 	/** Fragments are one stackable slot; blocks take one slot each. */
 	private static InventorySnapshot carrying(int dense, int dark, int fragments)
 	{
