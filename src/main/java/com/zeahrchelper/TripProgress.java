@@ -1,40 +1,112 @@
 package com.zeahrchelper;
 
+import javax.annotation.Nullable;
 import lombok.Getter;
-import lombok.Setter;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * How far the current Trip has got. Kept through a relog on the same account, so relogging beside
  * the Dark Altar to restore One-click doesn't make the Second Load look like the First.
+ * <p>
+ * Whether the Second Load has been reached is also saved per account, so Resume still points to
+ * the altar after a client restart or the plugin being turned off and on (issue #40).
  */
-@Getter
-@Setter
+@Slf4j
 final class TripProgress
 {
+	/** Where the Second-Load-reached flag is saved: the account's RS-profile config in production. */
+	interface Store
+	{
+		/** The saved value, or null when nothing is saved or it can't be read. */
+		@Nullable
+		Boolean read();
+
+		void write(boolean value);
+	}
+
 	/** No account seen yet; {@code Client#getAccountHash} uses the same value for an unknown one. */
 	private static final long NO_ACCOUNT = -1L;
 
+	private final Store store;
+
+	@Getter
 	private RotationStep lastStep = RotationStep.IDLE;
 	/** True once the Second Load has actually been mined this Trip - there is no Third Load. */
+	@Getter
 	private boolean secondLoadReached;
-	@Getter(lombok.AccessLevel.NONE)
-	@Setter(lombok.AccessLevel.NONE)
 	private long account = NO_ACCOUNT;
 
-	void reset()
+	TripProgress(Store store)
+	{
+		this.store = store;
+	}
+
+	/** Drop the in-memory Trip; the saved flag stays for the next {@link #load()}. */
+	void forget()
 	{
 		clearTrip();
 		account = NO_ACCOUNT;
 	}
 
-	/** A login: keep the Trip if it's the account it belongs to, otherwise start afresh. */
+	/**
+	 * A login: keep the Trip if it's the account it belongs to, otherwise start afresh from what
+	 * that account saved.
+	 */
 	void loggedIn(long accountHash)
 	{
-		if (account != NO_ACCOUNT && accountHash != account)
+		if (account == NO_ACCOUNT || accountHash != account)
 		{
 			clearTrip();
+			load();
 		}
 		account = accountHash;
+	}
+
+	/** Read the saved flag into memory; nothing saved reads as false. */
+	void load()
+	{
+		secondLoadReached = Boolean.TRUE.equals(store.read());
+		log.debug("secondLoadReached loaded: {}", secondLoadReached);
+	}
+
+	/** Clear the flag when the inventory shows the Trip has ended or a new First Load has started. */
+	void crossCheck(InventorySnapshot inventory)
+	{
+		// An inventory that hasn't arrived yet scans as empty, which would look like the Trip ended.
+		if (!inventory.isInventoryLoaded())
+		{
+			return;
+		}
+		if (secondLoadReached && !RotationLogic.keepsSecondLoadReached(inventory))
+		{
+			setSecondLoadReached(false, "inventory cross-check");
+		}
+	}
+
+	/** This tick's step: sets or clears the flag on the Trip's milestones, then becomes the last step. */
+	void noteStep(RotationStep step)
+	{
+		if (RotationLogic.isTripCompleteTransition(lastStep, step))
+		{
+			setSecondLoadReached(false, "Trip complete");
+		}
+		if (RotationLogic.marksSecondLoadReached(step))
+		{
+			setSecondLoadReached(true, "Second Load venerated");
+		}
+		lastStep = step;
+	}
+
+	/** Writes through to the store only when the value changes, never every tick. */
+	private void setSecondLoadReached(boolean value, String reason)
+	{
+		if (value == secondLoadReached)
+		{
+			return;
+		}
+		secondLoadReached = value;
+		store.write(value);
+		log.debug("secondLoadReached → {} ({})", value, reason);
 	}
 
 	private void clearTrip()

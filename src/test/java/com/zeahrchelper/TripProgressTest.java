@@ -9,6 +9,9 @@ public class TripProgressTest
 {
 	private static final long ACCOUNT = 1234L;
 	private static final long OTHER_ACCOUNT = 5678L;
+	private static final int SLOTS = 28;
+
+	private final MemoryStore store = new MemoryStore();
 
 	@Test
 	public void relogOnTheSameAccountKeepsTheTrip()
@@ -26,30 +29,168 @@ public class TripProgressTest
 	public void loggingInOnAnotherAccountStartsAFreshTrip()
 	{
 		TripProgress trip = secondLoadOn(ACCOUNT);
+		int writesBefore = store.writes;
+		// The RS profile now reads the other account, which has nothing saved.
+		store.saved = null;
 
 		trip.loggedIn(OTHER_ACCOUNT);
 
 		assertFalse(trip.isSecondLoadReached());
 		assertEquals(RotationStep.IDLE, trip.getLastStep());
+		assertEquals(writesBefore, store.writes);
 	}
 
 	@Test
-	public void resetClearsTheTrip()
+	public void loadWithNothingSavedReadsFalse()
 	{
-		TripProgress trip = secondLoadOn(ACCOUNT);
+		TripProgress trip = new TripProgress(store);
 
-		trip.reset();
+		trip.load();
 
 		assertFalse(trip.isSecondLoadReached());
+	}
+
+	@Test
+	public void loadRestoresASavedSecondLoad()
+	{
+		store.saved = true;
+		TripProgress trip = new TripProgress(store);
+
+		trip.load();
+
+		assertTrue(trip.isSecondLoadReached());
+	}
+
+	@Test
+	public void loggingInAfterARestartRestoresTheSavedSecondLoad()
+	{
+		store.saved = true;
+		TripProgress trip = new TripProgress(store);
+
+		trip.loggedIn(ACCOUNT);
+
+		assertTrue(trip.isSecondLoadReached());
 		assertEquals(RotationStep.IDLE, trip.getLastStep());
 	}
 
-	private static TripProgress secondLoadOn(long account)
+	@Test
+	public void forgetKeepsTheSavedValueForTheNextLoad()
 	{
-		TripProgress trip = new TripProgress();
+		TripProgress trip = secondLoadOn(ACCOUNT);
+
+		trip.forget();
+
+		assertFalse(trip.isSecondLoadReached());
+		assertEquals(RotationStep.IDLE, trip.getLastStep());
+		assertEquals(Boolean.TRUE, store.saved);
+
+		trip.load();
+
+		assertTrue(trip.isSecondLoadReached());
+	}
+
+	@Test
+	public void venerateTheSecondLoadSavesItOnce()
+	{
+		TripProgress trip = new TripProgress(store);
+		trip.load();
+
+		trip.noteStep(RotationStep.GO_DARK_SECOND);
+		trip.noteStep(RotationStep.GO_DARK_SECOND);
+
+		assertTrue(trip.isSecondLoadReached());
+		assertEquals(Boolean.TRUE, store.saved);
+		assertEquals(1, store.writes);
+	}
+
+	@Test
+	public void finishingTheTripClearsTheSavedSecondLoad()
+	{
+		TripProgress trip = secondLoadOn(ACCOUNT);
+		trip.noteStep(RotationStep.CRAFT_REMAINING);
+		int writesBefore = store.writes;
+
+		trip.noteStep(RotationStep.MINE_FIRST);
+
+		assertFalse(trip.isSecondLoadReached());
+		assertEquals(Boolean.FALSE, store.saved);
+		assertEquals(writesBefore + 1, store.writes);
+	}
+
+	@Test
+	public void aCrossCheckThatClearsWritesFalseOnce()
+	{
+		TripProgress trip = secondLoadOn(ACCOUNT);
+		int writesBefore = store.writes;
+
+		trip.crossCheck(carrying(0, 0, 0, true));
+		trip.crossCheck(carrying(0, 0, 0, true));
+
+		assertFalse(trip.isSecondLoadReached());
+		assertEquals(Boolean.FALSE, store.saved);
+		assertEquals(writesBefore + 1, store.writes);
+	}
+
+	@Test
+	public void aCrossCheckThatKeepsWritesNothing()
+	{
+		TripProgress trip = secondLoadOn(ACCOUNT);
+		int writesBefore = store.writes;
+
+		trip.crossCheck(carrying(0, 12, 60, true));
+
+		assertTrue(trip.isSecondLoadReached());
+		assertEquals(writesBefore, store.writes);
+	}
+
+	@Test
+	public void anInventoryNotYetLoadedIsNotCrossChecked()
+	{
+		// The first ticks after login scan an unloaded inventory as empty, which must not read as "Trip over".
+		TripProgress trip = secondLoadOn(ACCOUNT);
+		int writesBefore = store.writes;
+
+		trip.crossCheck(carrying(0, 0, 0, false));
+
+		assertTrue(trip.isSecondLoadReached());
+		assertEquals(Boolean.TRUE, store.saved);
+		assertEquals(writesBefore, store.writes);
+	}
+
+	private TripProgress secondLoadOn(long account)
+	{
+		TripProgress trip = new TripProgress(store);
 		trip.loggedIn(account);
-		trip.setLastStep(RotationStep.GO_ALTAR);
-		trip.setSecondLoadReached(true);
+		trip.noteStep(RotationStep.GO_DARK_SECOND);
+		trip.noteStep(RotationStep.GO_ALTAR);
 		return trip;
+	}
+
+	private static InventorySnapshot carrying(int dense, int dark, int fragments, boolean loaded)
+	{
+		int used = dense + dark + (fragments > 0 ? 1 : 0);
+		return new InventorySnapshot(
+			dense, dark, fragments, SLOTS - used, true, true, false, false, true, false, -1, true,
+			fragments > 0, 0, 0, false, loaded);
+	}
+
+	/** Stands in for the account's RS-profile config. */
+	private static final class MemoryStore implements TripProgress.Store
+	{
+		private Boolean saved;
+		private int writes;
+
+		@Override
+		public Boolean read()
+		{
+			return saved;
+		}
+
+		@Override
+		public void write(boolean value)
+		{
+			saved = value;
+			writes++;
+		}
 	}
 }
