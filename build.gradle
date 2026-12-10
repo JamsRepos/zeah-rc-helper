@@ -66,6 +66,15 @@ tasks.register('generateRoutes', JavaExec) {
 	args file('src/main/resources/com/zeahrchelper/routes.json').absolutePath
 }
 
+// Prints a box of the collision data, and with -Pleg a Leg's Route per tier and its scene reloads.
+// e.g. ./gradlew collisionMap -Pbox=1712,3862,1768,3884 -Pleg=MINE_SOUTH_TO_DARK
+tasks.register('collisionMap', JavaExec) {
+	description = 'Prints the collision data in a box: -Pbox=minX,minY,maxX,maxY [-Pleg=LEG].'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.zeahrchelper.CollisionMap'
+	args((findProperty('box') ?: '').tokenize(',') + [findProperty('leg') ?: ''])
+}
+
 tasks.register('shadowJar', Jar) {
 	dependsOn configurations.testRuntimeClasspath
 	manifest {
