@@ -157,6 +157,62 @@ public class TripProgressTest
 		assertEquals(writesBefore, store.writes);
 	}
 
+	@Test
+	public void aProfileSwitchAfterLoginReadsTheNewProfilesSavedSecondLoad()
+	{
+		// LOGGED_IN read the previous profile, which had nothing saved; the account's own profile arrives later.
+		TripProgress trip = new TripProgress(store);
+		trip.loggedIn(ACCOUNT);
+		store.saved = true;
+
+		trip.profileChanged();
+
+		assertTrue(trip.isSecondLoadReached());
+		assertEquals(0, store.writes);
+	}
+
+	@Test
+	public void aProfileThatAgreesWithMemoryKeepsTheTrip()
+	{
+		// A same-account relog or world hop can re-post the profile; the Trip held since #63 must survive it.
+		TripProgress trip = secondLoadOn(ACCOUNT);
+		int writesBefore = store.writes;
+
+		trip.profileChanged();
+
+		assertTrue(trip.isSecondLoadReached());
+		assertEquals(RotationStep.GO_ALTAR, trip.getLastStep());
+		assertEquals(writesBefore, store.writes);
+	}
+
+	@Test
+	public void aProfileThatDisagreesWithMemoryStartsItsOwnTrip()
+	{
+		// Memory is written through, so a different saved value means this Trip belongs to another profile.
+		TripProgress trip = secondLoadOn(ACCOUNT);
+		int writesBefore = store.writes;
+		store.saved = null;
+
+		trip.profileChanged();
+
+		assertFalse(trip.isSecondLoadReached());
+		assertEquals(RotationStep.IDLE, trip.getLastStep());
+		assertEquals(writesBefore, store.writes);
+	}
+
+	@Test
+	public void aSameAccountRelogAfterAProfileSwitchKeepsTheReloadedFlag()
+	{
+		TripProgress trip = new TripProgress(store);
+		trip.loggedIn(ACCOUNT);
+		store.saved = true;
+		trip.profileChanged();
+
+		trip.loggedIn(ACCOUNT);
+
+		assertTrue(trip.isSecondLoadReached());
+	}
+
 	private TripProgress secondLoadOn(long account)
 	{
 		TripProgress trip = new TripProgress(store);

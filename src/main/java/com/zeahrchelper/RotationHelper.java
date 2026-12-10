@@ -93,6 +93,12 @@ public class RotationHelper
 		trip.loggedIn(accountHash);
 	}
 
+	/** The active RS profile changed: re-read its saved Second Load (see {@link TripProgress#profileChanged}). */
+	public void onProfileChanged()
+	{
+		trip.profileChanged();
+	}
+
 	public int getTripsCompleted()
 	{
 		return sessionStats.getTripsCompleted();

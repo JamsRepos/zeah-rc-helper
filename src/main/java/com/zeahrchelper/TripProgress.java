@@ -62,6 +62,23 @@ final class TripProgress
 		account = accountHash;
 	}
 
+	/**
+	 * The active RS profile changed, possibly after {@link #loggedIn} read the previous one. Every
+	 * change is written through, so the profile is authoritative: if it agrees with memory the Trip
+	 * is kept (a same-account relog or hop), otherwise the Trip belongs elsewhere and starts afresh
+	 * from what this profile saved.
+	 */
+	void profileChanged()
+	{
+		boolean saved = Boolean.TRUE.equals(store.read());
+		if (saved != secondLoadReached)
+		{
+			clearTrip();
+			secondLoadReached = saved;
+		}
+		log.debug("secondLoadReached reloaded for RS profile change: {}", secondLoadReached);
+	}
+
 	/** Read the saved flag into memory; nothing saved reads as false. */
 	void load()
 	{

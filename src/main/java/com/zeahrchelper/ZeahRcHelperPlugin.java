@@ -36,6 +36,7 @@ import net.runelite.client.Notifier;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.overlay.OverlayManager;
@@ -365,6 +366,13 @@ public class ZeahRcHelperPlugin extends Plugin
 			sceneTracker.reset();
 			resetAlerts();
 		}
+	}
+
+	@Subscribe
+	public void onRuneScapeProfileChanged(RuneScapeProfileChanged event)
+	{
+		// LOGGED_IN may have read the previous profile; ConfigManager can switch to this account's after it.
+		clientThread.invoke(rotationHelper::onProfileChanged);
 	}
 
 	@Provides
