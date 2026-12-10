@@ -44,11 +44,9 @@ public class RotationHelper
 	@Getter
 	private final SessionStats sessionStats;
 
-	private RotationStep lastStep = RotationStep.IDLE;
+	private final TripProgress trip = new TripProgress();
 	/** True after the player clicks the Blood Altar during GO_ALTAR — hide Stand Here while walking. */
 	private boolean bloodAltarClickCommitted;
-	/** True once the Second Load has actually been mined this Trip - there is no Third Load. */
-	private boolean secondLoadReached;
 
 	@Inject
 	RotationHelper(
@@ -71,13 +69,23 @@ public class RotationHelper
 
 	public void reset()
 	{
+		trip.reset();
+		onLoggedOut();
+	}
+
+	/** Back at the login screen: drop what the next login re-reads, but keep the Trip ({@link TripProgress}). */
+	public void onLoggedOut()
+	{
 		currentAction = HelperAction.idle();
-		lastStep = RotationStep.IDLE;
 		bloodAltarClickCommitted = false;
-		secondLoadReached = false;
 		sessionStats.clearBaselines();
 		pathRouter.reset();
 		inventoryChecker.reset();
+	}
+
+	public void onLoggedIn(long accountHash)
+	{
+		trip.loggedIn(accountHash);
 	}
 
 	public int getTripsCompleted()
@@ -136,7 +144,7 @@ public class RotationHelper
 	/** Player clicked the Blood Altar — drop the stand-tile hint for the rest of this GO_ALTAR step. */
 	public void onBloodAltarClicked()
 	{
-		if (lastStep == RotationStep.GO_ALTAR && resolvedMode == RcMode.BLOOD)
+		if (trip.getLastStep() == RotationStep.GO_ALTAR && resolvedMode == RcMode.BLOOD)
 		{
 			bloodAltarClickCommitted = true;
 		}
@@ -177,15 +185,15 @@ public class RotationHelper
 		WorldPoint start = player == null ? null : player.getWorldLocation();
 		boolean atMine = start != null && sceneTracker.isAtMine(start);
 
-		RotationStep step = RotationLogic.infer(snapshot, atAltar, nearAltar, atMine, lastStep, secondLoadReached);
-		if (RotationLogic.isTripCompleteTransition(lastStep, step))
+		RotationStep step = RotationLogic.infer(snapshot, atAltar, nearAltar, atMine, trip.getLastStep(), trip.isSecondLoadReached());
+		if (RotationLogic.isTripCompleteTransition(trip.getLastStep(), step))
 		{
 			sessionStats.noteTripComplete();
-			secondLoadReached = false;
+			trip.setSecondLoadReached(false);
 		}
 		if (RotationLogic.marksSecondLoadReached(step))
 		{
-			secondLoadReached = true;
+			trip.setSecondLoadReached(true);
 		}
 		sessionStats.noteRuneInventory(
 			snapshot.getBloodRunes(), snapshot.getSoulRunes(), snapshot.isHasFragments());
@@ -194,7 +202,7 @@ public class RotationHelper
 		{
 			bloodAltarClickCommitted = false;
 		}
-		lastStep = step;
+		trip.setLastStep(step);
 
 		boolean bloodAltarInScene = sceneTracker.isBloodAltarInScene();
 		BloodAltarReach.State altarReach = BloodAltarReach.evaluate(

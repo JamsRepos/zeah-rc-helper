@@ -304,11 +304,13 @@ public class ZeahRcHelperPlugin extends Plugin
 		else if (event.getGameState() == GameState.LOGGED_IN)
 		{
 			sceneTracker.scanScene();
+			rotationHelper.onLoggedIn(client.getAccountHash());
 			rotationHelper.reloadSessionTotals();
 		}
 		else if (event.getGameState() == GameState.LOGIN_SCREEN)
 		{
-			rotationHelper.reset();
+			// Keep the Trip: relogging beside the Dark Altar is how One-click is restored mid-Trip.
+			rotationHelper.onLoggedOut();
 			reminderService.reset();
 			inventoryChecker.reset();
 			sceneTracker.reset();
