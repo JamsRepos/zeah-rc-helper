@@ -45,13 +45,7 @@ public class EssenceOutlineOverlay extends WidgetItemOverlay
 			return;
 		}
 
-		net.runelite.api.Point location = itemWidget.getCanvasLocation();
-		if (location == null)
-		{
-			return;
-		}
-
 		InventoryCue.drawOutline(graphics, itemWidget, InventoryCue.WARN);
-		InventoryCue.drawLabel(graphics, text, location, "Activate", InventoryCue.WARN);
+		InventoryCue.drawLabel(graphics, text, itemWidget, "Activate", InventoryCue.WARN);
 	}
 }

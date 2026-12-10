@@ -42,19 +42,13 @@ public class FragmentStackOverlay extends WidgetItemOverlay
 			return;
 		}
 
-		net.runelite.api.Point location = itemWidget.getCanvasLocation();
-		if (location == null)
-		{
-			return;
-		}
-
 		if (inv.isFragmentsKnown())
 		{
-			InventoryCue.drawLabel(graphics, text, location, String.valueOf(inv.getFragments()), Color.WHITE);
+			InventoryCue.drawLabel(graphics, text, itemWidget, String.valueOf(inv.getFragments()), Color.WHITE);
 			return;
 		}
 
 		InventoryCue.drawOutline(graphics, itemWidget, InventoryCue.WARN);
-		InventoryCue.drawLabel(graphics, text, location, "Check", InventoryCue.WARN);
+		InventoryCue.drawLabel(graphics, text, itemWidget, "Check", InventoryCue.WARN);
 	}
 }

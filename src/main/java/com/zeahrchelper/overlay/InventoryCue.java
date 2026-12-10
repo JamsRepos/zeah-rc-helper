@@ -39,13 +39,14 @@ final class InventoryCue
 	}
 
 	/** Draws the label on the item, where the game draws a stack count, in the small RuneScape font. */
-	static void drawLabel(Graphics2D graphics, TextComponent text, net.runelite.api.Point location,
+	static void drawLabel(Graphics2D graphics, TextComponent text, WidgetItem itemWidget,
 		String label, Color color)
 	{
+		Rectangle bounds = itemWidget.getCanvasBounds();
 		graphics.setFont(FontManager.getRunescapeSmallFont());
 		text.setText(label);
 		text.setColor(color);
-		text.setPosition(new Point(location.getX(), location.getY() + TEXT_OFFSET_Y));
+		text.setPosition(new Point(bounds.x, bounds.y + TEXT_OFFSET_Y));
 		text.render(graphics);
 	}
 
