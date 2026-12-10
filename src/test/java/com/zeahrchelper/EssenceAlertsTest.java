@@ -171,6 +171,95 @@ public class EssenceAlertsTest
 		assertEquals(EssenceAlerts.ACTIVATE_ESSENCE, repeat.getAlert());
 	}
 
+	@Test
+	public void crossingTheLowChargesThresholdAlertsOnceWithTheCount()
+	{
+		EssenceAlerts.Outcome above = alerts.observe(active().charges(101).build());
+		EssenceAlerts.Outcome crossed = alerts.observe(active().charges(100).build());
+
+		assertNull(above.getAlert());
+		assertEquals("Zeah RC: Blood essence low (100 charges)", crossed.getAlert());
+		assertFalse(crossed.isNoActiveEssence());
+	}
+
+	@Test
+	public void aLowChargesThresholdOfZeroNeverAlerts()
+	{
+		for (int charges = 5; charges >= 0; charges--)
+		{
+			assertNull(alerts.observe(active().charges(charges).lowChargesThreshold(0).build()).getAlert());
+		}
+	}
+
+	@Test
+	public void aFreshActivationAlreadyBelowTheThresholdOnlySetsTheBaseline()
+	{
+		alerts.observe(active().charges(150).build());
+		alerts.observe(none().build());
+
+		assertNull(alerts.observe(active().charges(50).build()).getAlert());
+	}
+
+	@Test
+	public void aFirstKnownCountAlreadyLowDoesNotAlert()
+	{
+		EssenceAlerts.Outcome loggedIn = alerts.observe(active().charges(40).build());
+		EssenceAlerts.Outcome crafted = alerts.observe(active().charges(30).build());
+
+		assertNull(loggedIn.getAlert());
+		assertNull(crafted.getAlert());
+	}
+
+	@Test
+	public void theCountDroppingFurtherDoesNotAlertAgain()
+	{
+		alerts.observe(active().charges(110).build());
+		assertEquals("Zeah RC: Blood essence low (95 charges)", alerts.observe(active().charges(95).build()).getAlert());
+
+		for (int charges = 80; charges > 0; charges -= 15)
+		{
+			assertNull(alerts.observe(active().charges(charges).build()).getAlert());
+		}
+	}
+
+	@Test
+	public void aCountAboveTheThresholdReArmsTheLowChargesAlert()
+	{
+		alerts.observe(active().charges(105).build());
+		EssenceAlerts.Outcome first = alerts.observe(active().charges(90).build());
+		alerts.observe(active().charges(1000).build());
+		alerts.observe(active().charges(101).build());
+		EssenceAlerts.Outcome second = alerts.observe(active().charges(100).build());
+
+		assertEquals("Zeah RC: Blood essence low (90 charges)", first.getAlert());
+		assertEquals("Zeah RC: Blood essence low (100 charges)", second.getAlert());
+	}
+
+	@Test
+	public void theLowChargesAlertNeverRepeats()
+	{
+		alerts.observe(active().charges(120).repeatIntervalMillis(5_000).build());
+		EssenceAlerts.Outcome crossed = alerts.observe(active().charges(99).repeatIntervalMillis(5_000).build());
+
+		assertEquals("Zeah RC: Blood essence low (99 charges)", crossed.getAlert());
+		for (int i = 0; i < 100; i++)
+		{
+			assertNull(alerts.observe(active().charges(99).repeatIntervalMillis(5_000).build()).getAlert());
+		}
+	}
+
+	@Test
+	public void unknownChargesNeverAlertLow()
+	{
+		EssenceAlerts.Outcome above = alerts.observe(active().charges(150).build());
+		EssenceAlerts.Outcome unknown = alerts.observe(active().charges(null).build());
+		EssenceAlerts.Outcome knownAgain = alerts.observe(active().charges(50).build());
+
+		assertNull(above.getAlert());
+		assertNull(unknown.getAlert());
+		assertNull(knownAgain.getAlert());
+	}
+
 	private EssenceAlerts.Observation.ObservationBuilder none()
 	{
 		return tick().hasActiveEssence(false).hasInactiveEssence(false);

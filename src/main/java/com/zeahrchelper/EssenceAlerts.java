@@ -11,12 +11,17 @@ import lombok.Value;
  * <p>
  * The "no active essence" alert goes out once when the problem starts, may repeat while it lasts,
  * and re-arms when an essence is activated or the player stops crafting Blood runes in the area.
+ * <p>
+ * The low-charges alert goes out once when the active essence's known charges go from above the
+ * threshold to at or below it, never repeats, and re-arms when the count is known to be above the
+ * threshold again. The first known count after none only sets the baseline.
  */
 @Singleton
 public class EssenceAlerts
 {
 	static final String NEED_ESSENCE = "Zeah RC: You need a blood essence";
 	static final String ACTIVATE_ESSENCE = "Zeah RC: Activate your blood essence";
+	private static final String LOW_CHARGES = "Zeah RC: Blood essence low (%d charges)";
 
 	@Value
 	@Builder
@@ -48,11 +53,14 @@ public class EssenceAlerts
 	/** The "no active essence" alert has gone out for the current problem. */
 	private boolean noActiveAlerted;
 	private long lastNoActiveAlertMillis;
+	/** The active essence's charges on the last watched tick, or null when unknown or none was active. */
+	private Integer lastCharges;
 
 	/** Forget alert state, e.g. on the login screen, on hop or when the plugin stops. */
 	public void reset()
 	{
 		noActiveAlerted = false;
+		lastCharges = null;
 	}
 
 	public Outcome observe(Observation observation)
@@ -66,9 +74,10 @@ public class EssenceAlerts
 		if (observation.isHasActiveEssence())
 		{
 			noActiveAlerted = false;
-			return new Outcome(null, false);
+			return new Outcome(lowChargesAlert(observation), false);
 		}
 
+		lastCharges = null;
 		long now = observation.getNowMillis();
 		long repeat = observation.getRepeatIntervalMillis();
 		boolean due = !noActiveAlerted || (repeat > 0 && now - lastNoActiveAlertMillis >= repeat);
@@ -80,5 +89,15 @@ public class EssenceAlerts
 			alert = observation.isHasInactiveEssence() ? ACTIVATE_ESSENCE : NEED_ESSENCE;
 		}
 		return new Outcome(alert, true);
+	}
+
+	private String lowChargesAlert(Observation observation)
+	{
+		Integer charges = observation.getCharges();
+		int threshold = observation.getLowChargesThreshold();
+		boolean crossed = threshold > 0 && lastCharges != null && charges != null
+			&& lastCharges > threshold && charges <= threshold;
+		lastCharges = charges;
+		return crossed ? String.format(LOW_CHARGES, charges) : null;
 	}
 }
