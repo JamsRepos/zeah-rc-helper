@@ -95,6 +95,9 @@ public class ZeahRcHelperPlugin extends Plugin
 	@Inject
 	private IdleDetector idleDetector;
 
+	@Inject
+	private EssenceAlerts essenceAlerts;
+
 	/** Last tick's inventory and tile, for the Idle observation. */
 	private InventorySnapshot lastSnapshot;
 	private WorldPoint lastTile;
@@ -112,7 +115,7 @@ public class ZeahRcHelperPlugin extends Plugin
 		inventoryChecker.reset();
 		sceneTracker.reset();
 		sceneTracker.scanScene();
-		resetIdle();
+		resetAlerts();
 		overlayManager.add(nextClickOverlay);
 		overlayManager.add(pathMinimapOverlay);
 		overlayManager.add(statusOverlay);
@@ -132,7 +135,7 @@ public class ZeahRcHelperPlugin extends Plugin
 		rotationHelper.reset();
 		reminderService.reset();
 		sceneTracker.reset();
-		resetIdle();
+		resetAlerts();
 	}
 
 	@Subscribe
@@ -140,6 +143,32 @@ public class ZeahRcHelperPlugin extends Plugin
 	{
 		rotationHelper.update();
 		observeIdle();
+		observeEssence();
+	}
+
+	/** Runs after the rotation update, so the snapshot and resolved mode are this tick's. */
+	private void observeEssence()
+	{
+		// The snapshot reads an unloaded inventory as empty, which would look like no essence.
+		if (client.getItemContainer(InventoryID.INV) == null)
+		{
+			return;
+		}
+		InventorySnapshot snapshot = rotationHelper.getSnapshot();
+		EssenceAlerts.Outcome outcome = essenceAlerts.observe(EssenceAlerts.Observation.builder()
+			.inArea(ZeahRcArea.isInArceuusRc(client))
+			.bloodMode(rotationHelper.getResolvedMode() == RcMode.BLOOD)
+			.hasActiveEssence(snapshot.isHasActiveBloodEssence())
+			.hasInactiveEssence(snapshot.isHasInactiveBloodEssence())
+			.charges(reminderService.getBloodEssenceCharges())
+			.nowMillis(System.currentTimeMillis())
+			.lowChargesThreshold(config.bloodEssenceLowCharges())
+			.repeatIntervalMillis(config.notificationRepeatSeconds() * 1000L)
+			.build());
+		if (outcome.getAlert() != null)
+		{
+			notifier.notify(config.bloodEssenceNotification(), outcome.getAlert());
+		}
 	}
 
 	/** Runs after the rotation update, so the step label is the step to do next. */
@@ -178,9 +207,11 @@ public class ZeahRcHelperPlugin extends Plugin
 		}
 	}
 
-	private void resetIdle()
+	/** Resets the Idle and blood essence alert state together: on start, stop, login screen and hop. */
+	private void resetAlerts()
 	{
 		idleDetector.reset();
+		essenceAlerts.reset();
 		lastSnapshot = null;
 		lastTile = null;
 		lastWorking = false;
@@ -299,7 +330,7 @@ public class ZeahRcHelperPlugin extends Plugin
 		else if (event.getGameState() == GameState.HOPPING)
 		{
 			// No ticks run during a hop, so the Idle timers would be stale on the new world.
-			resetIdle();
+			resetAlerts();
 		}
 		else if (event.getGameState() == GameState.LOGGED_IN)
 		{
@@ -314,7 +345,7 @@ public class ZeahRcHelperPlugin extends Plugin
 			reminderService.reset();
 			inventoryChecker.reset();
 			sceneTracker.reset();
-			resetIdle();
+			resetAlerts();
 		}
 	}
 

@@ -173,7 +173,7 @@ public interface ZeahRcHelperConfig extends Config
 	@ConfigItem(
 		keyName = "bloodEssenceReminder",
 		name = "Blood essence reminder",
-		description = "Remind you to bring and activate blood essence (blood mode only)",
+		description = "Show the Essence line on the status panel and outline an inactive blood essence (blood mode only). The notification has its own setting.",
 		section = reminderSection,
 		position = 2
 	)
@@ -196,11 +196,23 @@ public interface ZeahRcHelperConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "bloodEssenceNotification",
+		name = "Blood essence notification",
+		description = "Notify you when you're crafting blood runes in the area without an active blood essence",
+		section = reminderSection,
+		position = 4
+	)
+	default Notification bloodEssenceNotification()
+	{
+		return Notification.ON;
+	}
+
+	@ConfigItem(
 		keyName = "idleNotification",
 		name = "Idle notification",
 		description = "Notify you when the game is waiting on your next click, naming the next step",
 		section = reminderSection,
-		position = 4
+		position = 5
 	)
 	default Notification idleNotification()
 	{
@@ -213,7 +225,7 @@ public interface ZeahRcHelperConfig extends Config
 		name = "Idle delay (seconds)",
 		description = "Count you as idle after this long without moving or animating, when no finished step was spotted",
 		section = reminderSection,
-		position = 5
+		position = 6
 	)
 	default int idleReminderSeconds()
 	{
@@ -225,7 +237,7 @@ public interface ZeahRcHelperConfig extends Config
 		name = "Idle screen tint",
 		description = "Gently tint the screen while you're idle, at the same moments as the idle notification. Off by default.",
 		section = reminderSection,
-		position = 6
+		position = 7
 	)
 	default boolean idleFlash()
 	{
@@ -236,9 +248,9 @@ public interface ZeahRcHelperConfig extends Config
 	@ConfigItem(
 		keyName = "notificationRepeatSeconds",
 		name = "Repeat notifications (seconds)",
-		description = "Send a notification again this often while it still applies, e.g. while you stay idle. 0 never repeats.",
+		description = "Send the idle and blood essence notifications again this often while they still apply. 0 never repeats.",
 		section = reminderSection,
-		position = 7
+		position = 8
 	)
 	default int notificationRepeatSeconds()
 	{
