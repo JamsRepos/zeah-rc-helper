@@ -124,4 +124,18 @@ final class RotationLogic
 	{
 		return step == RotationStep.GO_DARK_SECOND;
 	}
+
+	/**
+	 * Whether a remembered Second Load still fits the inventory. Nothing left of the Trip (no
+	 * Fragments, no Dark Blocks) means it ended, perhaps across a relog where the Trip-complete
+	 * transition can't fire; Dense Blocks without Fragments mean a new First Load has started.
+	 * Uses whether the Fragment item is held, not its count, which may be unknown after a relog.
+	 */
+	static boolean keepsSecondLoadReached(InventorySnapshot inv)
+	{
+		boolean hasFrags = inv.isHasFragments();
+		boolean tripOver = !hasFrags && inv.getDarkBlocks() == 0;
+		boolean newFirstLoad = !hasFrags && inv.getDenseBlocks() > 0;
+		return !tripOver && !newFirstLoad;
+	}
 }

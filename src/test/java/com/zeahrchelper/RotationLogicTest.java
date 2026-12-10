@@ -211,6 +211,41 @@ public class RotationLogicTest
 			RotationLogic.infer(arrivingAtMine, false, false, true, firstTick, secondLoadReached));
 	}
 
+	@Test
+	public void anInventoryWithNoTripLeftInItClearsTheSecondLoad()
+	{
+		assertEquals(false, RotationLogic.keepsSecondLoadReached(carrying(0, 0, 0)));
+		assertEquals(false, RotationLogic.keepsSecondLoadReached(carryingRunes(250)));
+	}
+
+	@Test
+	public void denseBlocksWithoutFragmentsAreANewFirstLoad()
+	{
+		assertEquals(false, RotationLogic.keepsSecondLoadReached(carrying(SLOTS - 1, 0, 0)));
+		assertEquals(false, RotationLogic.keepsSecondLoadReached(carrying(20, 5, 0)));
+	}
+
+	@Test
+	public void miningTheSecondLoadKeepsIt()
+	{
+		assertEquals(true, RotationLogic.keepsSecondLoadReached(carrying(10, 0, 104)));
+	}
+
+	@Test
+	public void chisellingOrCarryingTheSecondLoadKeepsIt()
+	{
+		// Shapes (a) and (b) from issue #40: indistinguishable from the First Load by inventory alone.
+		assertEquals(true, RotationLogic.keepsSecondLoadReached(carryingUnknown(0, 12, 60)));
+		assertEquals(true, RotationLogic.keepsSecondLoadReached(carrying(0, 0, 200)));
+	}
+
+	@Test
+	public void darkBlocksLeftAfterTheFirstCraftKeepIt()
+	{
+		// At the altar after the first craft: the next stop is still the altar.
+		assertEquals(true, RotationLogic.keepsSecondLoadReached(carrying(0, 13, 0)));
+	}
+
 	/** Fragments are one stackable slot; blocks take one slot each. */
 	private static InventorySnapshot carrying(int dense, int dark, int fragments)
 	{
@@ -220,6 +255,14 @@ public class RotationLogicTest
 	private static InventorySnapshot carryingUnknown(int dense, int dark, int fragments)
 	{
 		return snapshot(dense, dark, fragments, false, false);
+	}
+
+	/** Crafted blood runes and nothing else of the Trip. */
+	private static InventorySnapshot carryingRunes(int bloodRunes)
+	{
+		return new InventorySnapshot(
+			0, 0, 0, SLOTS - 1, true, true, false, false, true, false, -1, true,
+			false, bloodRunes, 0, false);
 	}
 
 	/** A fresh Check just confirmed this exact count. */
