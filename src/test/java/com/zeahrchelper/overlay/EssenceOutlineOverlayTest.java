@@ -8,32 +8,20 @@ import org.junit.Test;
 public class EssenceOutlineOverlayTest
 {
 	@Test
-	public void showsWithTheReminderOnInBloodModeInTheAreaAndNoActiveEssence()
+	public void showsWithTheReminderOnAndNoActiveEssence()
 	{
-		assertTrue(EssenceOutlineOverlay.shows(true, true, true, true));
+		assertTrue(EssenceOutlineOverlay.shows(true, true));
 	}
 
 	@Test
 	public void hiddenWhenAnEssenceIsActive()
 	{
-		assertFalse(EssenceOutlineOverlay.shows(true, true, true, false));
-	}
-
-	@Test
-	public void hiddenInSoulMode()
-	{
-		assertFalse(EssenceOutlineOverlay.shows(true, false, true, true));
-	}
-
-	@Test
-	public void hiddenOutsideTheArea()
-	{
-		assertFalse(EssenceOutlineOverlay.shows(true, true, false, true));
+		assertFalse(EssenceOutlineOverlay.shows(true, false));
 	}
 
 	@Test
 	public void hiddenWithTheReminderOff()
 	{
-		assertFalse(EssenceOutlineOverlay.shows(false, true, true, true));
+		assertFalse(EssenceOutlineOverlay.shows(false, true));
 	}
 }
