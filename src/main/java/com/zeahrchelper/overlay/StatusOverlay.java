@@ -1,5 +1,6 @@
 package com.zeahrchelper.overlay;
 
+import com.zeahrchelper.EssenceAlerts;
 import com.zeahrchelper.HelperAction;
 import com.zeahrchelper.InventorySnapshot;
 import com.zeahrchelper.RcMode;
@@ -34,7 +35,7 @@ public class StatusOverlay extends OverlayPanel
 	private static final Color ESSENCE_OK = new Color(120, 200, 140);
 	private static final Dimension SIZE = new Dimension(200, 0);
 
-	private final ZeahRcHelperPlugin plugin;
+	private final EssenceAlerts essenceAlerts;
 	private final ZeahRcHelperConfig config;
 	private final RotationHelper rotationHelper;
 	private final ReminderService reminderService;
@@ -44,11 +45,12 @@ public class StatusOverlay extends OverlayPanel
 		ZeahRcHelperPlugin plugin,
 		ZeahRcHelperConfig config,
 		RotationHelper rotationHelper,
-		ReminderService reminderService)
+		ReminderService reminderService,
+		EssenceAlerts essenceAlerts)
 	{
 		super(plugin);
 		setPosition(OverlayPosition.TOP_LEFT);
-		this.plugin = plugin;
+		this.essenceAlerts = essenceAlerts;
 		this.config = config;
 		this.rotationHelper = rotationHelper;
 		this.reminderService = reminderService;
@@ -105,7 +107,7 @@ public class StatusOverlay extends OverlayPanel
 		LineComponent essenceLine = inv != null && mode == RcMode.BLOOD && config.bloodEssenceReminder()
 			? line("Essence", essenceText(inv), essenceColor(inv))
 			: null;
-		panelComponent.getChildren().addAll(placeEssence(rotationLines, essenceLine, plugin.isNoActiveEssence()));
+		panelComponent.getChildren().addAll(placeEssence(rotationLines, essenceLine, essenceAlerts.isNoActiveEssence()));
 
 		if (inv != null)
 		{

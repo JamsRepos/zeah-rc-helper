@@ -58,6 +58,22 @@ public class EssenceAlertsTest
 	}
 
 	@Test
+	public void noActiveEssenceHoldsTheLatestOutcomeUntilAReset()
+	{
+		assertFalse(alerts.isNoActiveEssence());
+
+		alerts.observe(none().build());
+		assertTrue(alerts.isNoActiveEssence());
+
+		alerts.observe(active().build());
+		assertFalse(alerts.isNoActiveEssence());
+
+		alerts.observe(inactive().build());
+		alerts.reset();
+		assertFalse(alerts.isNoActiveEssence());
+	}
+
+	@Test
 	public void switchingFromSoulToBloodInsideTheAreaAlerts()
 	{
 		EssenceAlerts.Outcome soul = alerts.observe(none().bloodMode(false).build());

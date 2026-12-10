@@ -1,10 +1,10 @@
 package com.zeahrchelper.overlay;
 
+import com.zeahrchelper.EssenceAlerts;
 import com.zeahrchelper.RcMode;
 import com.zeahrchelper.RotationHelper;
 import com.zeahrchelper.ZeahRcArea;
 import com.zeahrchelper.ZeahRcHelperConfig;
-import com.zeahrchelper.ZeahRcHelperPlugin;
 import java.awt.Graphics2D;
 import javax.inject.Inject;
 import net.runelite.api.Client;
@@ -19,17 +19,17 @@ import net.runelite.client.ui.overlay.components.TextComponent;
  */
 public class EssenceOutlineOverlay extends WidgetItemOverlay
 {
-	private final ZeahRcHelperPlugin plugin;
+	private final EssenceAlerts essenceAlerts;
 	private final ZeahRcHelperConfig config;
 	private final RotationHelper rotationHelper;
 	private final Client client;
 	private final TextComponent text = new TextComponent();
 
 	@Inject
-	private EssenceOutlineOverlay(ZeahRcHelperPlugin plugin, ZeahRcHelperConfig config,
+	private EssenceOutlineOverlay(EssenceAlerts essenceAlerts, ZeahRcHelperConfig config,
 		RotationHelper rotationHelper, Client client)
 	{
-		this.plugin = plugin;
+		this.essenceAlerts = essenceAlerts;
 		this.config = config;
 		this.rotationHelper = rotationHelper;
 		this.client = client;
@@ -52,7 +52,7 @@ public class EssenceOutlineOverlay extends WidgetItemOverlay
 			|| !shows(config.bloodEssenceReminder(),
 				rotationHelper.getResolvedMode() == RcMode.BLOOD,
 				ZeahRcArea.isInArceuusRc(client),
-				plugin.isNoActiveEssence()))
+				essenceAlerts.isNoActiveEssence()))
 		{
 			return;
 		}

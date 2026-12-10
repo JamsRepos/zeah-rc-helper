@@ -55,15 +55,31 @@ public class EssenceAlerts
 	private long lastNoActiveAlertMillis;
 	/** The active essence's charges on the last watched tick, or null when unknown or none was active. */
 	private Integer lastCharges;
+	/** The latest outcome's no-active flag. */
+	private boolean noActiveEssence;
 
 	/** Forget alert state, e.g. on the login screen, on hop or when the plugin stops. */
 	public void reset()
 	{
 		noActiveAlerted = false;
 		lastCharges = null;
+		noActiveEssence = false;
+	}
+
+	/** Watching, and no essence was active, as of the latest observation: for the overlays. */
+	public boolean isNoActiveEssence()
+	{
+		return noActiveEssence;
 	}
 
 	public Outcome observe(Observation observation)
+	{
+		Outcome outcome = decide(observation);
+		noActiveEssence = outcome.isNoActiveEssence();
+		return outcome;
+	}
+
+	private Outcome decide(Observation observation)
 	{
 		if (!observation.isInArea() || !observation.isBloodMode())
 		{
