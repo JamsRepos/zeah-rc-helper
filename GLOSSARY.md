@@ -41,7 +41,7 @@ One of five bands of base Agility level, each adding one of the area's shortcuts
 _Avoid_: Agility bracket, Shortcut level
 
 **One-click**:
-The state in which the Blood Altar is loaded while the player stands beside the Dark Altar, so it can be clicked from there without first walking the Leg to it. Lost when the loaded area shifts away from the Blood Altar; a relog beside the Dark Altar restores it.
+The state in which the Blood Altar is loaded while the player stands beside the Dark Altar, so it can be clicked from there without first walking the Leg to it. Lost when the loaded area shifts away from the Blood Altar; a relog beside the Dark Altar restores it. The relog must keep the Trip; see **Resume**.
 _Avoid_: Altar shortcut, Long-click
 
 **Join**:

@@ -202,6 +202,11 @@ public class RotationHelper
 		{
 			bloodAltarClickCommitted = false;
 		}
+		if (step != trip.getLastStep())
+		{
+			log.debug("step {} → {} secondLoadReached={} tile={}",
+				trip.getLastStep(), step, trip.isSecondLoadReached(), start);
+		}
 		trip.setLastStep(step);
 
 		boolean bloodAltarInScene = sceneTracker.isBloodAltarInScene();
