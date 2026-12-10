@@ -2,6 +2,7 @@ package com.zeahrchelper;
 
 import java.util.ArrayList;
 import java.util.List;
+import lombok.Value;
 import net.runelite.api.coords.WorldPoint;
 
 /**
@@ -54,16 +55,11 @@ final class SceneRebuild
 	}
 
 	/** The south-west corner of the loaded scene. */
-	static final class Base
+	@Value
+	static class Base
 	{
-		private final int x;
-		private final int y;
-
-		Base(int x, int y)
-		{
-			this.x = x;
-			this.y = y;
-		}
+		int x;
+		int y;
 
 		boolean reloadsAt(WorldPoint tile)
 		{
@@ -86,18 +82,6 @@ final class SceneRebuild
 		private static boolean nearEdge(int offset)
 		{
 			return offset < MARGIN || offset >= SIZE - MARGIN;
-		}
-
-		@Override
-		public boolean equals(Object o)
-		{
-			return o instanceof Base && ((Base) o).x == x && ((Base) o).y == y;
-		}
-
-		@Override
-		public int hashCode()
-		{
-			return 31 * x + y;
 		}
 
 		@Override
