@@ -23,6 +23,8 @@ dependencies {
 
 	compileOnly 'org.projectlombok:lombok:1.18.30'
 	annotationProcessor 'org.projectlombok:lombok:1.18.30'
+	testCompileOnly 'org.projectlombok:lombok:1.18.30'
+	testAnnotationProcessor 'org.projectlombok:lombok:1.18.30'
 
 	testImplementation 'junit:junit:4.12'
 	testImplementation group: 'net.runelite', name:'client', version: runeLiteVersion
@@ -62,6 +64,15 @@ tasks.register('generateRoutes', JavaExec) {
 	classpath = sourceSets.test.runtimeClasspath
 	mainClass = 'com.zeahrchelper.RouteGenerator'
 	args file('src/main/resources/com/zeahrchelper/routes.json').absolutePath
+}
+
+// Prints a box of the collision data, and with -Pleg a Leg's Route per tier and its scene reloads.
+// e.g. ./gradlew collisionMap -Pbox=1712,3862,1768,3884 -Pleg=MINE_SOUTH_TO_DARK
+tasks.register('collisionMap', JavaExec) {
+	description = 'Prints the collision data in a box: -Pbox=minX,minY,maxX,maxY [-Pleg=LEG].'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.zeahrchelper.CollisionMap'
+	args((findProperty('box') ?: '').tokenize(',') + [findProperty('leg') ?: ''])
 }
 
 tasks.register('shadowJar', Jar) {

@@ -80,6 +80,8 @@ After completing a task, do not declare it done. Instead:
 
 When the user reports in-game behaviour, read the `./gradlew run` task output first: the plugin's debug log (step changes, Route picks, Join fallbacks) lands there.
 
+Before setting a tile or row limit in a spec, ticket or Leg, look at the geometry: `./gradlew collisionMap -Pbox=minX,minY,maxX,maxY -Pleg=LEG` prints the collision data, the Route per tier and where it reloads the scene.
+
 # Plugin Hub Rules
 
 Before designing a feature, check it against the Plugin Hub rules & restrictions in `CODING_STANDARDS.md` (forbidden language features; boss, PvP, menu, interface, input, data and content restrictions). A plugin that breaks one is rejected from the hub.
