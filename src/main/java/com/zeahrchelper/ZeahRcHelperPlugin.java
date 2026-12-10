@@ -1,6 +1,7 @@
 package com.zeahrchelper;
 
 import com.google.inject.Provides;
+import com.zeahrchelper.overlay.EssenceOutlineOverlay;
 import com.zeahrchelper.overlay.FragmentStackOverlay;
 import com.zeahrchelper.overlay.IdleTintOverlay;
 import com.zeahrchelper.overlay.NextClickOverlay;
@@ -66,6 +67,9 @@ public class ZeahRcHelperPlugin extends Plugin
 	private IdleTintOverlay idleTintOverlay;
 
 	@Inject
+	private EssenceOutlineOverlay essenceOutlineOverlay;
+
+	@Inject
 	private RotationHelper rotationHelper;
 
 	@Inject
@@ -121,6 +125,7 @@ public class ZeahRcHelperPlugin extends Plugin
 		overlayManager.add(statusOverlay);
 		overlayManager.add(fragmentStackOverlay);
 		overlayManager.add(idleTintOverlay);
+		overlayManager.add(essenceOutlineOverlay);
 		log.debug("Jam's Arceuus Runecrafting started");
 	}
 
@@ -132,6 +137,7 @@ public class ZeahRcHelperPlugin extends Plugin
 		overlayManager.remove(statusOverlay);
 		overlayManager.remove(fragmentStackOverlay);
 		overlayManager.remove(idleTintOverlay);
+		overlayManager.remove(essenceOutlineOverlay);
 		rotationHelper.reset();
 		reminderService.reset();
 		sceneTracker.reset();

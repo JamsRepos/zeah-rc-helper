@@ -1,5 +1,6 @@
 package com.zeahrchelper.overlay;
 
+import com.zeahrchelper.EssenceAlerts;
 import com.zeahrchelper.HelperAction;
 import com.zeahrchelper.InventorySnapshot;
 import com.zeahrchelper.RcMode;
@@ -14,12 +15,14 @@ import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.util.ArrayList;
 import java.util.List;
 import javax.inject.Inject;
 import net.runelite.api.MenuAction;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.OverlayPanel;
 import net.runelite.client.ui.overlay.OverlayPosition;
+import net.runelite.client.ui.overlay.components.LayoutableRenderableEntity;
 import net.runelite.client.ui.overlay.components.LineComponent;
 
 import static net.runelite.client.ui.overlay.OverlayManager.OPTION_CONFIGURE;
@@ -32,6 +35,7 @@ public class StatusOverlay extends OverlayPanel
 	private static final Color ESSENCE_OK = new Color(120, 200, 140);
 	private static final Dimension SIZE = new Dimension(200, 0);
 
+	private final EssenceAlerts essenceAlerts;
 	private final ZeahRcHelperConfig config;
 	private final RotationHelper rotationHelper;
 	private final ReminderService reminderService;
@@ -41,10 +45,12 @@ public class StatusOverlay extends OverlayPanel
 		ZeahRcHelperPlugin plugin,
 		ZeahRcHelperConfig config,
 		RotationHelper rotationHelper,
-		ReminderService reminderService)
+		ReminderService reminderService,
+		EssenceAlerts essenceAlerts)
 	{
 		super(plugin);
 		setPosition(OverlayPosition.TOP_LEFT);
+		this.essenceAlerts = essenceAlerts;
 		this.config = config;
 		this.rotationHelper = rotationHelper;
 		this.reminderService = reminderService;
@@ -82,14 +88,15 @@ public class StatusOverlay extends OverlayPanel
 			.leftColor(mode.getColor())
 			.build());
 
+		List<LayoutableRenderableEntity> rotationLines = new ArrayList<>();
 		if (inRotation)
 		{
 			Color stepColor = action.getColor() != null ? action.getColor() : Color.WHITE;
-			panelComponent.getChildren().add(line("Next", action.getStep().getLabel(), stepColor));
+			rotationLines.add(line("Next", action.getStep().getLabel(), stepColor));
 			String detail = action.getDetail();
 			if (detail != null && !detail.isEmpty())
 			{
-				panelComponent.getChildren().add(LineComponent.builder()
+				rotationLines.add(LineComponent.builder()
 					.left(detail)
 					.leftColor(DETAIL)
 					.leftFont(FontManager.getRunescapeSmallFont())
@@ -97,13 +104,13 @@ public class StatusOverlay extends OverlayPanel
 			}
 		}
 
+		LineComponent essenceLine = inv != null && mode == RcMode.BLOOD && config.bloodEssenceReminder()
+			? line("Essence", essenceText(inv), essenceColor(inv))
+			: null;
+		panelComponent.getChildren().addAll(placeEssence(rotationLines, essenceLine, essenceAlerts.isNoActiveEssence()));
+
 		if (inv != null)
 		{
-			if (mode == RcMode.BLOOD && config.bloodEssenceReminder())
-			{
-				panelComponent.getChildren().add(line("Essence", essenceText(inv), essenceColor(inv)));
-			}
-
 			addStatsSection();
 		}
 
@@ -116,6 +123,27 @@ public class StatusOverlay extends OverlayPanel
 		}
 
 		return super.render(graphics);
+	}
+
+	/**
+	 * Orders the lines under the mode header: the Essence line goes first while no essence is
+	 * active, so the player sees it before "Next", and after the rotation lines otherwise.
+	 *
+	 * @param essence the Essence line, or null when it isn't shown
+	 */
+	static <T> List<T> placeEssence(List<? extends T> rotation, T essence, boolean noActiveEssence)
+	{
+		List<T> lines = new ArrayList<>(rotation.size() + 1);
+		if (essence != null && noActiveEssence)
+		{
+			lines.add(essence);
+		}
+		lines.addAll(rotation);
+		if (essence != null && !noActiveEssence)
+		{
+			lines.add(essence);
+		}
+		return lines;
 	}
 
 	private void addStatsSection()
