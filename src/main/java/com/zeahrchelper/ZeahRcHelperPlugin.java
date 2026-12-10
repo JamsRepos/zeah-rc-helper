@@ -1,12 +1,14 @@
 package com.zeahrchelper;
 
 import com.google.inject.Provides;
+import com.zeahrchelper.overlay.EssenceOutlineOverlay;
 import com.zeahrchelper.overlay.FragmentStackOverlay;
 import com.zeahrchelper.overlay.IdleTintOverlay;
 import com.zeahrchelper.overlay.NextClickOverlay;
 import com.zeahrchelper.overlay.PathMinimapOverlay;
 import com.zeahrchelper.overlay.StatusOverlay;
 import javax.inject.Inject;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
 import net.runelite.api.Constants;
@@ -66,6 +68,9 @@ public class ZeahRcHelperPlugin extends Plugin
 	private IdleTintOverlay idleTintOverlay;
 
 	@Inject
+	private EssenceOutlineOverlay essenceOutlineOverlay;
+
+	@Inject
 	private RotationHelper rotationHelper;
 
 	@Inject
@@ -98,6 +103,10 @@ public class ZeahRcHelperPlugin extends Plugin
 	@Inject
 	private EssenceAlerts essenceAlerts;
 
+	/** The latest blood essence outcome's flag: watching, and no essence is active. */
+	@Getter
+	private boolean noActiveEssence;
+
 	/** Last tick's inventory and tile, for the Idle observation. */
 	private InventorySnapshot lastSnapshot;
 	private WorldPoint lastTile;
@@ -121,6 +130,7 @@ public class ZeahRcHelperPlugin extends Plugin
 		overlayManager.add(statusOverlay);
 		overlayManager.add(fragmentStackOverlay);
 		overlayManager.add(idleTintOverlay);
+		overlayManager.add(essenceOutlineOverlay);
 		log.debug("Jam's Arceuus Runecrafting started");
 	}
 
@@ -132,6 +142,7 @@ public class ZeahRcHelperPlugin extends Plugin
 		overlayManager.remove(statusOverlay);
 		overlayManager.remove(fragmentStackOverlay);
 		overlayManager.remove(idleTintOverlay);
+		overlayManager.remove(essenceOutlineOverlay);
 		rotationHelper.reset();
 		reminderService.reset();
 		sceneTracker.reset();
@@ -165,6 +176,7 @@ public class ZeahRcHelperPlugin extends Plugin
 			.lowChargesThreshold(config.bloodEssenceLowCharges())
 			.repeatIntervalMillis(config.notificationRepeatSeconds() * 1000L)
 			.build());
+		noActiveEssence = outcome.isNoActiveEssence();
 		if (outcome.getAlert() != null)
 		{
 			notifier.notify(config.bloodEssenceNotification(), outcome.getAlert());
@@ -212,6 +224,7 @@ public class ZeahRcHelperPlugin extends Plugin
 	{
 		idleDetector.reset();
 		essenceAlerts.reset();
+		noActiveEssence = false;
 		lastSnapshot = null;
 		lastTile = null;
 		lastWorking = false;
