@@ -98,6 +98,9 @@ public class ZeahRcHelperPlugin extends Plugin
 	@Inject
 	private EssenceAlerts essenceAlerts;
 
+	/** The latest {@link EssenceAlerts} outcome's no-active flag, for the overlays. */
+	private boolean noActiveEssence;
+
 	/** Last tick's inventory and tile, for the Idle observation. */
 	private InventorySnapshot lastSnapshot;
 	private WorldPoint lastTile;
@@ -146,6 +149,12 @@ public class ZeahRcHelperPlugin extends Plugin
 		observeEssence();
 	}
 
+	/** Watching blood essence, and none is active, as of the latest tick. */
+	public boolean isNoActiveEssence()
+	{
+		return noActiveEssence;
+	}
+
 	/** Runs after the rotation update, so the snapshot and resolved mode are this tick's. */
 	private void observeEssence()
 	{
@@ -165,6 +174,7 @@ public class ZeahRcHelperPlugin extends Plugin
 			.lowChargesThreshold(config.bloodEssenceLowCharges())
 			.repeatIntervalMillis(config.notificationRepeatSeconds() * 1000L)
 			.build());
+		noActiveEssence = outcome.isNoActiveEssence();
 		if (outcome.getAlert() != null)
 		{
 			notifier.notify(config.bloodEssenceNotification(), outcome.getAlert());
@@ -212,6 +222,7 @@ public class ZeahRcHelperPlugin extends Plugin
 	{
 		idleDetector.reset();
 		essenceAlerts.reset();
+		noActiveEssence = false;
 		lastSnapshot = null;
 		lastTile = null;
 		lastWorking = false;
