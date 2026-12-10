@@ -357,6 +357,6 @@ public class IdleDetectorTest
 	{
 		int used = dense + dark + (fragments > 0 ? 1 : 0);
 		return new InventorySnapshot(dense, dark, fragments, SLOTS - used,
-			true, true, false, false, true, false, -1, true, fragments > 0, 0, 0, false);
+			true, true, false, false, true, false, -1, true, fragments > 0, 0, 0, false, true);
 	}
 }

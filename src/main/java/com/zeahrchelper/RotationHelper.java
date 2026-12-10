@@ -36,7 +36,7 @@ public class RotationHelper
 
 	@Getter
 	private InventorySnapshot snapshot = new InventorySnapshot(
-		0, 0, 0, 28, false, false, false, false, false, false, -1, true, false, 0, 0, false);
+		0, 0, 0, 28, false, false, false, false, false, false, -1, true, false, 0, 0, false, false);
 
 	@Getter
 	private RcMode resolvedMode = RcMode.BLOOD;
@@ -44,7 +44,7 @@ public class RotationHelper
 	@Getter
 	private final SessionStats sessionStats;
 
-	private final TripProgress trip = new TripProgress();
+	private final TripProgress trip;
 	/** True after the player clicks the Blood Altar during GO_ALTAR — hide Stand Here while walking. */
 	private boolean bloodAltarClickCommitted;
 
@@ -56,7 +56,8 @@ public class RotationHelper
 		ReminderService reminderService,
 		SceneTracker sceneTracker,
 		RcPathRouter pathRouter,
-		SessionStats sessionStats)
+		SessionStats sessionStats,
+		TripProgress trip)
 	{
 		this.client = client;
 		this.config = config;
@@ -65,11 +66,13 @@ public class RotationHelper
 		this.sceneTracker = sceneTracker;
 		this.pathRouter = pathRouter;
 		this.sessionStats = sessionStats;
+		this.trip = trip;
 	}
 
+	/** Plugin start or stop: forget the Trip in memory; the account's saved Second Load stays. */
 	public void reset()
 	{
-		trip.reset();
+		trip.forget();
 		onLoggedOut();
 	}
 
@@ -83,9 +86,16 @@ public class RotationHelper
 		inventoryChecker.reset();
 	}
 
+	/** Restores the account's saved Second Load unless this account's Trip is already held in memory. */
 	public void onLoggedIn(long accountHash)
 	{
 		trip.loggedIn(accountHash);
+	}
+
+	/** The active RS profile changed: re-read its saved Second Load (see {@link TripProgress#profileChanged}). */
+	public void onProfileChanged()
+	{
+		trip.profileChanged();
 	}
 
 	public int getTripsCompleted()
@@ -168,6 +178,8 @@ public class RotationHelper
 		resolvedMode = resolveMode();
 		snapshot = inventoryChecker.scan();
 		reminderService.update(snapshot, resolvedMode, true);
+		// Before the enableHelper check, so the saved Second Load stays accurate while the helper is off.
+		trip.crossCheck(snapshot);
 
 		if (!config.enableHelper())
 		{
@@ -189,11 +201,6 @@ public class RotationHelper
 		if (RotationLogic.isTripCompleteTransition(trip.getLastStep(), step))
 		{
 			sessionStats.noteTripComplete();
-			trip.setSecondLoadReached(false);
-		}
-		if (RotationLogic.marksSecondLoadReached(step))
-		{
-			trip.setSecondLoadReached(true);
 		}
 		sessionStats.noteRuneInventory(
 			snapshot.getBloodRunes(), snapshot.getSoulRunes(), snapshot.isHasFragments());
@@ -207,7 +214,7 @@ public class RotationHelper
 			log.debug("step {} → {} secondLoadReached={} tile={}",
 				trip.getLastStep(), step, trip.isSecondLoadReached(), start);
 		}
-		trip.setLastStep(step);
+		trip.noteStep(step);
 
 		boolean bloodAltarInScene = sceneTracker.isBloodAltarInScene();
 		BloodAltarReach.State altarReach = BloodAltarReach.evaluate(

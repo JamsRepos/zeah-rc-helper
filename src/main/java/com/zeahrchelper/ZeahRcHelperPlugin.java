@@ -1,5 +1,6 @@
 package com.zeahrchelper;
 
+import com.google.inject.Binder;
 import com.google.inject.Provides;
 import com.zeahrchelper.overlay.EssenceOutlineOverlay;
 import com.zeahrchelper.overlay.FragmentStackOverlay;
@@ -33,8 +34,10 @@ import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ObjectID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.Notifier;
+import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.overlay.OverlayManager;
@@ -91,6 +94,9 @@ public class ZeahRcHelperPlugin extends Plugin
 	private Client client;
 
 	@Inject
+	private ClientThread clientThread;
+
+	@Inject
 	private ZeahRcHelperConfig config;
 
 	@Inject
@@ -115,6 +121,14 @@ public class ZeahRcHelperPlugin extends Plugin
 		pathDisplayMigration.run();
 		routeCatalogue.load();
 		rotationHelper.reset();
+		// Turned on mid-Trip: no LOGGED_IN event follows, so restore the saved Second Load now.
+		clientThread.invoke(() ->
+		{
+			if (client.getGameState() == GameState.LOGGED_IN)
+			{
+				rotationHelper.onLoggedIn(client.getAccountHash());
+			}
+		});
 		reminderService.reset();
 		inventoryChecker.reset();
 		sceneTracker.reset();
@@ -353,6 +367,19 @@ public class ZeahRcHelperPlugin extends Plugin
 			sceneTracker.reset();
 			resetAlerts();
 		}
+	}
+
+	@Subscribe
+	public void onRuneScapeProfileChanged(RuneScapeProfileChanged event)
+	{
+		// LOGGED_IN may have read the previous profile; ConfigManager can switch to this account's after it.
+		clientThread.invoke(rotationHelper::onProfileChanged);
+	}
+
+	@Override
+	public void configure(Binder binder)
+	{
+		binder.bind(TripProgress.Store.class).to(ProfileTripStore.class);
 	}
 
 	@Provides

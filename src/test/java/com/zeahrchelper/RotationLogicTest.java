@@ -211,6 +211,87 @@ public class RotationLogicTest
 			RotationLogic.infer(arrivingAtMine, false, false, true, firstTick, secondLoadReached));
 	}
 
+	@Test
+	public void anInventoryWithNoTripLeftInItClearsTheSecondLoad()
+	{
+		assertEquals(false, RotationLogic.keepsSecondLoadReached(carrying(0, 0, 0)));
+		assertEquals(false, RotationLogic.keepsSecondLoadReached(carryingRunes(250)));
+	}
+
+	@Test
+	public void denseBlocksWithoutFragmentsAreANewFirstLoad()
+	{
+		assertEquals(false, RotationLogic.keepsSecondLoadReached(carrying(SLOTS - 1, 0, 0)));
+		assertEquals(false, RotationLogic.keepsSecondLoadReached(carrying(20, 5, 0)));
+	}
+
+	@Test
+	public void miningTheSecondLoadKeepsIt()
+	{
+		assertEquals(true, RotationLogic.keepsSecondLoadReached(carrying(10, 0, 104)));
+	}
+
+	@Test
+	public void chisellingOrCarryingTheSecondLoadKeepsIt()
+	{
+		// Shapes (a) and (b) from issue #40: indistinguishable from the First Load by inventory alone.
+		assertEquals(true, RotationLogic.keepsSecondLoadReached(carryingUnknown(0, 12, 60)));
+		assertEquals(true, RotationLogic.keepsSecondLoadReached(carrying(0, 0, 200)));
+	}
+
+	@Test
+	public void darkBlocksLeftAfterTheFirstCraftKeepIt()
+	{
+		// At the altar after the first craft: the next stop is still the altar.
+		assertEquals(true, RotationLogic.keepsSecondLoadReached(carrying(0, 13, 0)));
+	}
+
+	@Test
+	public void restoredSecondLoadWithOnlyFragmentsGoesToTheAltar()
+	{
+		// After a relog lastStep is IDLE; the restored flag alone must point to the altar.
+		assertEquals(RotationStep.GO_ALTAR,
+			RotationLogic.infer(carryingUnknown(0, 0, 200), false, false, false, RotationStep.IDLE, true));
+		assertEquals(RotationStep.GO_ALTAR,
+			RotationLogic.infer(carryingUnknown(0, 0, 200), false, false, true, RotationStep.IDLE, true));
+	}
+
+	@Test
+	public void restoredSecondLoadMidChiselGoesToTheAltar()
+	{
+		assertEquals(RotationStep.GO_ALTAR,
+			RotationLogic.infer(carryingUnknown(0, 12, 60), false, false, false, RotationStep.IDLE, true));
+	}
+
+	@Test
+	public void restoredSecondLoadWithOnlyDarkBlocksChiselsAtTheAltar()
+	{
+		assertEquals(RotationStep.CHISEL_AT_ALTAR,
+			RotationLogic.infer(carrying(0, 13, 0), true, true, false, RotationStep.IDLE, true));
+		assertEquals(RotationStep.GO_ALTAR,
+			RotationLogic.infer(carrying(0, 13, 0), false, false, false, RotationStep.IDLE, true));
+	}
+
+	@Test
+	public void restoredSecondLoadWithOnlyFragmentsAtTheAltarCrafts()
+	{
+		assertEquals(RotationStep.CRAFT_FRAGMENTS,
+			RotationLogic.infer(carryingUnknown(0, 0, 200), true, true, false, RotationStep.IDLE, true));
+	}
+
+	@Test
+	public void nothingRestoredReadsTheSameShapesAsTheFirstLoad()
+	{
+		assertEquals(RotationStep.CHISEL_AND_RETURN,
+			RotationLogic.infer(carryingUnknown(0, 12, 60), false, false, false, RotationStep.IDLE, false));
+		assertEquals(RotationStep.GO_ALTAR,
+			RotationLogic.infer(carryingUnknown(0, 12, 60), false, true, false, RotationStep.IDLE, false));
+		assertEquals(RotationStep.RETURN_TO_MINE,
+			RotationLogic.infer(carryingUnknown(0, 0, 100), false, false, false, RotationStep.IDLE, false));
+		assertEquals(RotationStep.MINE_SECOND,
+			RotationLogic.infer(carryingUnknown(0, 0, 100), false, false, true, RotationStep.IDLE, false));
+	}
+
 	/** Fragments are one stackable slot; blocks take one slot each. */
 	private static InventorySnapshot carrying(int dense, int dark, int fragments)
 	{
@@ -220,6 +301,14 @@ public class RotationLogicTest
 	private static InventorySnapshot carryingUnknown(int dense, int dark, int fragments)
 	{
 		return snapshot(dense, dark, fragments, false, false);
+	}
+
+	/** Crafted blood runes and nothing else of the Trip. */
+	private static InventorySnapshot carryingRunes(int bloodRunes)
+	{
+		return new InventorySnapshot(
+			0, 0, 0, SLOTS - 1, true, true, false, false, true, false, -1, true,
+			false, bloodRunes, 0, false, true);
 	}
 
 	/** A fresh Check just confirmed this exact count. */
@@ -234,6 +323,6 @@ public class RotationLogicTest
 		int used = dense + dark + (fragments > 0 ? 1 : 0);
 		return new InventorySnapshot(
 			dense, dark, fragments, SLOTS - used, true, true, false, false, true, false, -1, fragmentsKnown,
-			fragments > 0, 0, 0, checkConfirmed);
+			fragments > 0, 0, 0, checkConfirmed, true);
 	}
 }

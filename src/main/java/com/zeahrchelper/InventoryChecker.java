@@ -224,7 +224,8 @@ public class InventoryChecker
 			hasFragmentItem,
 			bloodRunes,
 			soulRunes,
-			checkConfirmed);
+			checkConfirmed,
+			inventory != null);
 	}
 
 	private FragmentCount resolveFragmentCount(
