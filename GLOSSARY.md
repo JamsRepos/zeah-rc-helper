@@ -48,6 +48,10 @@ _Avoid_: Altar shortcut, Long-click
 The short, live-computed line from the player's tile onto the nearest point ahead on the Route.
 _Avoid_: Connector, Lead-in
 
+**Step guidance**:
+The status panel's `Next` row and the accompanying instruction for carrying out that step of the **Trip**.
+_Avoid_: Helper text
+
 **Idle**:
 The player is waiting on their own next click: the current step has finished (Load full, runestone depleted, Venerate done, Chisel run done, runes crafted, or a walk ended) and the next one has not been started. Not the same as standing still: mining or chiselling in place is not Idle.
 _Avoid_: AFK, Standing still

@@ -178,18 +178,7 @@ public class RotationHelper
 		resolvedMode = resolveMode();
 		snapshot = inventoryChecker.scan();
 		reminderService.update(snapshot, resolvedMode, true);
-		// Before the enableHelper check, so the saved Second Load stays accurate while the helper is off.
 		trip.crossCheck(snapshot);
-
-		if (!config.enableHelper())
-		{
-			currentAction = HelperAction.idle();
-			pathRouter.reset();
-			sessionStats.noteRuneInventory(
-				snapshot.getBloodRunes(), snapshot.getSoulRunes(), snapshot.isHasFragments());
-			sessionStats.onGameTick();
-			return;
-		}
 
 		boolean atAltar = sceneTracker.isNearAltar(resolvedMode, AT_ALTAR_TILES);
 		boolean nearAltar = atAltar || sceneTracker.isNearAltar(resolvedMode, NEAR_ALTAR_TILES);
@@ -215,6 +204,14 @@ public class RotationHelper
 				trip.getLastStep(), step, trip.isSecondLoadReached(), start);
 		}
 		trip.noteStep(step);
+
+		// Trip detection stays active even when the player turns off rotation guidance.
+		if (!config.enableHelper())
+		{
+			currentAction = HelperAction.idle();
+			pathRouter.reset();
+			return;
+		}
 
 		boolean bloodAltarInScene = sceneTracker.isBloodAltarInScene();
 		BloodAltarReach.State altarReach = BloodAltarReach.evaluate(
