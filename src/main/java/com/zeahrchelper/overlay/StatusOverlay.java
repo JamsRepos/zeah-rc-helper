@@ -1,6 +1,5 @@
 package com.zeahrchelper.overlay;
 
-import com.zeahrchelper.EssenceAlerts;
 import com.zeahrchelper.HelperAction;
 import com.zeahrchelper.InventorySnapshot;
 import com.zeahrchelper.RcMode;
@@ -8,16 +7,20 @@ import com.zeahrchelper.ReminderService;
 import com.zeahrchelper.RotationHelper;
 import com.zeahrchelper.RotationStep;
 import com.zeahrchelper.StatsScope;
+import com.zeahrchelper.ZeahRcArea;
 import com.zeahrchelper.ZeahRcHelperConfig;
 import com.zeahrchelper.ZeahRcHelperPlugin;
 import java.awt.Color;
 import java.awt.Dimension;
+import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
 import javax.inject.Inject;
+import net.runelite.api.Client;
+import net.runelite.api.GameState;
 import net.runelite.api.MenuAction;
 import net.runelite.client.ui.FontManager;
 import net.runelite.client.ui.overlay.OverlayPanel;
@@ -32,10 +35,11 @@ public class StatusOverlay extends OverlayPanel
 	private static final Color LABEL = Color.WHITE;
 	private static final Color DETAIL = new Color(170, 170, 170);
 	private static final Color WARN = new Color(255, 168, 76);
-	private static final Color ESSENCE_OK = new Color(120, 200, 140);
 	private static final Dimension SIZE = new Dimension(200, 0);
+	private static final int PADDING = 8;
+	private static final int STAT_COLUMN_GAP = 12;
 
-	private final EssenceAlerts essenceAlerts;
+	private final Client client;
 	private final ZeahRcHelperConfig config;
 	private final RotationHelper rotationHelper;
 	private final ReminderService reminderService;
@@ -43,18 +47,18 @@ public class StatusOverlay extends OverlayPanel
 	@Inject
 	private StatusOverlay(
 		ZeahRcHelperPlugin plugin,
+		Client client,
 		ZeahRcHelperConfig config,
 		RotationHelper rotationHelper,
-		ReminderService reminderService,
-		EssenceAlerts essenceAlerts)
+		ReminderService reminderService)
 	{
 		super(plugin);
 		setPosition(OverlayPosition.TOP_LEFT);
-		this.essenceAlerts = essenceAlerts;
+		this.client = client;
 		this.config = config;
 		this.rotationHelper = rotationHelper;
 		this.reminderService = reminderService;
-		panelComponent.setBorder(new Rectangle(8, 8, 8, 8));
+		panelComponent.setBorder(new Rectangle(PADDING, PADDING, PADDING, PADDING));
 		panelComponent.setGap(new Point(0, 4));
 		panelComponent.setPreferredSize(SIZE);
 		addMenuEntry(MenuAction.RUNELITE_OVERLAY_CONFIG, OPTION_CONFIGURE, "Jam's Arceuus Runecrafting");
@@ -65,31 +69,33 @@ public class StatusOverlay extends OverlayPanel
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
-		if (!config.showStatusPanel())
+		if (!config.showStatusPanel() || client.getGameState() != GameState.LOGGED_IN
+			|| !ZeahRcArea.isInArceuusRc(client))
 		{
 			return null;
 		}
 
 		HelperAction action = rotationHelper.getCurrentAction();
-		boolean inRotation = config.enableHelper()
+		boolean showStep = config.enableHelper() && config.showStepGuidance()
 			&& action != null
 			&& action.getStep() != RotationStep.IDLE;
-		List<String> warnings = reminderService.getWarnings();
-		if (!inRotation && warnings.isEmpty())
-		{
-			return null;
-		}
-
 		RcMode mode = rotationHelper.getResolvedMode();
 		InventorySnapshot inv = rotationHelper.getSnapshot();
+		List<String> warnings = inv.isInventoryLoaded() ? reminderService.getWarnings() : List.of();
+		LineComponent essence = essenceLine(inv, mode);
+		boolean compact = !showStep && essence == null && warnings.isEmpty();
+		panelComponent.setPreferredSize(SIZE);
 
-		panelComponent.getChildren().add(LineComponent.builder()
-			.left(mode == RcMode.SOUL ? "Souls" : "Bloods")
-			.leftColor(mode.getColor())
-			.build());
+		if (!compact)
+		{
+			panelComponent.getChildren().add(LineComponent.builder()
+				.left(mode == RcMode.SOUL ? "Souls" : "Bloods")
+				.leftColor(mode.getColor())
+				.build());
+		}
 
 		List<LayoutableRenderableEntity> rotationLines = new ArrayList<>();
-		if (inRotation)
+		if (showStep)
 		{
 			Color stepColor = action.getColor() != null ? action.getColor() : Color.WHITE;
 			rotationLines.add(line("Next", action.getStep().getLabel(), stepColor));
@@ -104,15 +110,8 @@ public class StatusOverlay extends OverlayPanel
 			}
 		}
 
-		LineComponent essenceLine = inv != null && mode == RcMode.BLOOD && config.bloodEssenceReminder()
-			? line("Essence", essenceText(inv), essenceColor(inv))
-			: null;
-		panelComponent.getChildren().addAll(placeEssence(rotationLines, essenceLine, essenceAlerts.isNoActiveEssence()));
-
-		if (inv != null)
-		{
-			addStatsSection();
-		}
+		panelComponent.getChildren().addAll(placeEssence(rotationLines, essence, !inv.isHasActiveBloodEssence()));
+		addStatsSection(graphics, mode, compact);
 
 		for (String warning : warnings)
 		{
@@ -146,7 +145,7 @@ public class StatusOverlay extends OverlayPanel
 		return lines;
 	}
 
-	private void addStatsSection()
+	private void addStatsSection(Graphics2D graphics, RcMode mode, boolean compact)
 	{
 		if (!config.showStats())
 		{
@@ -161,36 +160,45 @@ public class StatusOverlay extends OverlayPanel
 			return;
 		}
 
-		panelComponent.getChildren().add(LineComponent.builder().left("").build());
-		panelComponent.getChildren().add(LineComponent.builder()
-			.left("Stats (" + scope.panelSuffix() + ")")
-			.leftColor(LABEL)
-			.build());
+		if (!compact)
+		{
+			panelComponent.getChildren().add(LineComponent.builder().left("").build());
+			panelComponent.getChildren().add(LineComponent.builder()
+				.left("Stats (" + scope.panelSuffix() + ")")
+				.leftColor(LABEL)
+				.build());
+		}
 
+		FontMetrics metrics = compact ? graphics.getFontMetrics() : null;
+		int width = 0;
 		if (showTrips)
 		{
-			panelComponent.getChildren().add(line(
-				"Trips",
-				scope.format(rotationHelper.getTripsCompleted(), rotationHelper.getTotalTrips()),
-				LABEL));
+			width = addStatRow("Trips", scope, rotationHelper.getTripsCompleted(), rotationHelper.getTotalTrips(), metrics);
 		}
 		if (showRuneCounts)
 		{
-			if (rotationHelper.getResolvedMode() == RcMode.SOUL)
+			if (mode == RcMode.SOUL)
 			{
-				panelComponent.getChildren().add(line(
-					"Souls",
-					scope.format(rotationHelper.getSoulRunesCrafted(), rotationHelper.getTotalSoulRunes()),
-					LABEL));
+				width = Math.max(width, addStatRow("Souls", scope,
+					rotationHelper.getSoulRunesCrafted(), rotationHelper.getTotalSoulRunes(), metrics));
 			}
 			else
 			{
-				panelComponent.getChildren().add(line(
-					"Bloods",
-					scope.format(rotationHelper.getBloodRunesCrafted(), rotationHelper.getTotalBloodRunes()),
-					LABEL));
+				width = Math.max(width, addStatRow("Bloods", scope,
+					rotationHelper.getBloodRunesCrafted(), rotationHelper.getTotalBloodRunes(), metrics));
 			}
 		}
+		if (compact)
+		{
+			panelComponent.setPreferredSize(new Dimension(width + 2 * PADDING + STAT_COLUMN_GAP, 0));
+		}
+	}
+
+	private int addStatRow(String label, StatsScope scope, int session, int total, FontMetrics metrics)
+	{
+		String value = metrics == null ? scope.format(session, total) : scope.formatCompact(session, total);
+		panelComponent.getChildren().add(line(label, value, LABEL));
+		return metrics == null ? 0 : metrics.stringWidth(label) + metrics.stringWidth(value);
 	}
 
 	private static LineComponent line(String left, String right, Color rightColor)
@@ -203,35 +211,23 @@ public class StatusOverlay extends OverlayPanel
 			.build();
 	}
 
-	private String essenceText(InventorySnapshot inv)
+	private LineComponent essenceLine(InventorySnapshot inv, RcMode mode)
 	{
-		if (inv.isHasActiveBloodEssence())
+		if (!inv.isInventoryLoaded() || mode != RcMode.BLOOD || !config.bloodEssenceReminder())
 		{
-			Integer charges = reminderService.getBloodEssenceCharges();
-			if (charges != null)
-			{
-				return charges + " charges";
-			}
-			return "active";
+			return null;
 		}
-		if (inv.isHasInactiveBloodEssence())
-		{
-			return "activate";
-		}
-		return "need one";
+		String text = essenceReminderText(inv.isHasActiveBloodEssence(), inv.isHasInactiveBloodEssence(),
+			reminderService.getBloodEssenceCharges(), config.bloodEssenceLowCharges());
+		return text == null ? null : line("Essence", text, WARN);
 	}
 
-	private Color essenceColor(InventorySnapshot inv)
+	static String essenceReminderText(boolean active, boolean inactive, Integer charges, int lowThreshold)
 	{
-		if (inv.isHasActiveBloodEssence())
+		if (!active)
 		{
-			Integer charges = reminderService.getBloodEssenceCharges();
-			if (charges != null && charges <= config.bloodEssenceLowCharges())
-			{
-				return WARN;
-			}
-			return ESSENCE_OK;
+			return inactive ? "activate" : "need one";
 		}
-		return WARN;
+		return lowThreshold > 0 && charges != null && charges <= lowThreshold ? charges + " charges" : null;
 	}
 }

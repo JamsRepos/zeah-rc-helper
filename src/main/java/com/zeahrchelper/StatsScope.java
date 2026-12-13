@@ -38,6 +38,13 @@ public enum StatsScope
 		}
 	}
 
+	public String formatCompact(int session, int total)
+	{
+		return this == SESSION_AND_TOTAL
+			? formatCount(session) + " (" + formatCount(total) + " total)"
+			: format(session, total);
+	}
+
 	static String formatCount(int count)
 	{
 		return QuantityFormatter.quantityToStackSize((long) Math.max(0, count));

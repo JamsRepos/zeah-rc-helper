@@ -52,8 +52,8 @@ public interface ZeahRcHelperConfig extends Config
 
 	@ConfigItem(
 		keyName = "enableHelper",
-		name = "Enable helper",
-		description = "Show the next-step overlay and status panel",
+		name = "Enable rotation guidance",
+		description = "Show rotation instructions, Routes, click highlights, and the inventory fragment count. Stats and reminders have their own settings.",
 		section = helperSection,
 		position = 1
 	)
@@ -89,11 +89,23 @@ public interface ZeahRcHelperConfig extends Config
 	@ConfigItem(
 		keyName = "showStatusPanel",
 		name = "Show status panel",
-		description = "Compact panel for the current step, inventory counts, and reminders",
+		description = "Show the panel for step guidance, stats, and reminders",
 		section = helperSection,
 		position = 5
 	)
 	default boolean showStatusPanel()
+	{
+		return true;
+	}
+
+	@ConfigItem(
+		keyName = "showStepGuidance",
+		name = "Show step guidance",
+		description = "Show the Next row and its instruction on the status panel",
+		section = helperSection,
+		position = 6
+	)
+	default boolean showStepGuidance()
 	{
 		return true;
 	}
@@ -173,7 +185,7 @@ public interface ZeahRcHelperConfig extends Config
 	@ConfigItem(
 		keyName = "bloodEssenceReminder",
 		name = "Blood essence reminder",
-		description = "Show the Essence line on the status panel and outline an inactive blood essence (blood mode only). The notification has its own setting.",
+		description = "Show an Essence reminder when it needs attention and outline an inactive blood essence (blood mode only). The notification has its own setting.",
 		section = reminderSection,
 		position = 2
 	)
@@ -186,7 +198,7 @@ public interface ZeahRcHelperConfig extends Config
 	@ConfigItem(
 		keyName = "bloodEssenceLowCharges",
 		name = "Low essence charges",
-		description = "Warn when activated blood essence is at or below this many charges, and send the blood essence notification once when it drops to this level. 0 turns that notification off",
+		description = "Warn when activated blood essence is at or below this many charges. 0 disables low-charge reminders and notifications.",
 		section = reminderSection,
 		position = 3
 	)

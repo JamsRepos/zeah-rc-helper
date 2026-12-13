@@ -14,6 +14,14 @@ public class StatsScopeTest
 	}
 
 	@Test
+	public void compactValuesIdentifyTheTotalWithoutAHeading()
+	{
+		assertEquals("12", StatsScope.SESSION.formatCompact(12, 99));
+		assertEquals("99", StatsScope.TOTAL.formatCompact(12, 99));
+		assertEquals("12 (99 total)", StatsScope.SESSION_AND_TOTAL.formatCompact(12, 99));
+	}
+
+	@Test
 	public void panelSuffixMatchesDropdown()
 	{
 		assertEquals("Session", StatsScope.SESSION.panelSuffix());
