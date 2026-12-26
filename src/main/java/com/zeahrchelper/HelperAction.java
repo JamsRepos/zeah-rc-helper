@@ -19,7 +19,7 @@ public class HelperAction
 	/** Short canvas label on the highlight (e.g. "Stand Here", "Click Here"). */
 	String worldHint;
 	/**
-	 * Tile to label "Relog here" while One-click is lost at the Dark Altar, or null. Separate from
+	 * Tile to label "Relog here" at the Blood Altar after One-click was lost, or null. Separate from
 	 * {@link #worldHint}, which is drawn on the next-click highlight rather than this tile.
 	 */
 	WorldPoint relogHintTile;

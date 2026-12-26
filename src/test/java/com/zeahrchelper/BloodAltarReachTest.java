@@ -13,6 +13,7 @@ public class BloodAltarReachTest
 	private static final WorldPoint SOUTH_OF_DARK_ALTAR = ZeahRcArea.DARK_APPROACH;
 	private static final WorldPoint ONE_TILE_SHORT = new WorldPoint(1723, 3879, 0);
 	private static final WorldPoint DARK_ALTAR = ZeahRcArea.DARK_ALTAR;
+	private static final WorldPoint BLOOD_STAND = ZeahRcArea.BLOOD_ALTAR_STAND;
 
 	@Test
 	public void reachIsMeasuredToTheNearestFootprintTile()
@@ -75,51 +76,95 @@ public class BloodAltarReachTest
 	}
 
 	@Test
-	public void relogHintShowsOnTheWayToTheAltarWhenOneClickIsLost()
+	public void oneClickIsLostOnTheWayToTheAltarWithTheAltarUnloaded()
 	{
-		assertTrue(BloodAltarReach.showsRelogHint(RotationStep.GO_ALTAR, RcMode.BLOOD, DARK_ALTAR, false));
+		assertTrue(BloodAltarReach.isOneClickLost(RotationStep.GO_ALTAR, RcMode.BLOOD, DARK_ALTAR, false));
 	}
 
 	@Test
-	public void relogHintHiddenWhileOneClickIsPresent()
+	public void oneClickIsNotLostWhileTheAltarIsLoaded()
 	{
-		assertFalse(BloodAltarReach.showsRelogHint(RotationStep.GO_ALTAR, RcMode.BLOOD, DARK_ALTAR, true));
+		assertFalse(BloodAltarReach.isOneClickLost(RotationStep.GO_ALTAR, RcMode.BLOOD, DARK_ALTAR, true));
 	}
 
 	@Test
-	public void relogHintShowsWhenArrivingToVenerateTheSecondLoad()
+	public void oneClickIsLostWhenArrivingToVenerateTheSecondLoad()
 	{
-		assertTrue(BloodAltarReach.showsRelogHint(RotationStep.GO_DARK_SECOND, RcMode.BLOOD, DARK_ALTAR, false));
+		assertTrue(BloodAltarReach.isOneClickLost(RotationStep.GO_DARK_SECOND, RcMode.BLOOD, DARK_ALTAR, false));
 	}
 
 	@Test
-	public void relogHintHiddenOnTheFirstLoad()
+	public void oneClickIsNotJudgedOnTheFirstLoad()
 	{
-		assertFalse(BloodAltarReach.showsRelogHint(RotationStep.GO_DARK_FIRST, RcMode.BLOOD, DARK_ALTAR, false));
+		assertFalse(BloodAltarReach.isOneClickLost(RotationStep.GO_DARK_FIRST, RcMode.BLOOD, DARK_ALTAR, false));
 	}
 
 	@Test
-	public void relogHintHiddenInSoulMode()
+	public void oneClickIsNotJudgedInSoulMode()
 	{
 		for (RotationStep step : RotationStep.values())
 		{
-			assertFalse(step.name(), BloodAltarReach.showsRelogHint(step, RcMode.SOUL, DARK_ALTAR, false));
+			assertFalse(step.name(), BloodAltarReach.isOneClickLost(step, RcMode.SOUL, DARK_ALTAR, false));
 		}
 	}
 
 	@Test
-	public void relogHintOnlyWithinTwelveTilesOfTheDarkAltar()
+	public void oneClickIsJudgedWithinTwelveTilesOfTheDarkAltar()
 	{
 		WorldPoint edge = DARK_ALTAR.dy(-12);
 		WorldPoint pastEdge = DARK_ALTAR.dy(-13);
-		assertTrue(BloodAltarReach.showsRelogHint(RotationStep.GO_ALTAR, RcMode.BLOOD, edge, false));
-		assertFalse(BloodAltarReach.showsRelogHint(RotationStep.GO_ALTAR, RcMode.BLOOD, pastEdge, false));
+		assertTrue(BloodAltarReach.isOneClickLost(RotationStep.GO_ALTAR, RcMode.BLOOD, edge, false));
+		assertFalse(BloodAltarReach.isOneClickLost(RotationStep.GO_ALTAR, RcMode.BLOOD, pastEdge, false));
 	}
 
 	@Test
-	public void relogHintHiddenWithoutAPlayerTile()
+	public void oneClickIsNotJudgedWithoutAPlayerTile()
 	{
-		assertFalse(BloodAltarReach.showsRelogHint(RotationStep.GO_ALTAR, RcMode.BLOOD, null, false));
+		assertFalse(BloodAltarReach.isOneClickLost(RotationStep.GO_ALTAR, RcMode.BLOOD, null, false));
+	}
+
+	@Test
+	public void relogHintShowsAtTheBloodAltarOnceCraftingIsDone()
+	{
+		assertTrue(relogHint(RotationStep.RETURN_TO_MINE, RcMode.BLOOD, BLOOD_STAND, true));
+	}
+
+	@Test
+	public void relogHintHiddenWhenOneClickWasNotLost()
+	{
+		assertFalse(relogHint(RotationStep.RETURN_TO_MINE, RcMode.BLOOD, BLOOD_STAND, false));
+	}
+
+	@Test
+	public void relogHintHiddenAtTheDarkAltar()
+	{
+		for (RotationStep step : RotationStep.values())
+		{
+			assertFalse(step.name(), relogHint(step, RcMode.BLOOD, SOUTH_OF_DARK_ALTAR, true));
+		}
+	}
+
+	@Test
+	public void relogHintWaitsForTheLastCraft()
+	{
+		assertFalse(relogHint(RotationStep.GO_ALTAR, RcMode.BLOOD, BLOOD_STAND, true));
+		assertFalse(relogHint(RotationStep.CRAFT_FRAGMENTS, RcMode.BLOOD, BLOOD_STAND, true));
+		assertFalse(relogHint(RotationStep.CHISEL_AT_ALTAR, RcMode.BLOOD, BLOOD_STAND, true));
+		assertFalse(relogHint(RotationStep.CRAFT_REMAINING, RcMode.BLOOD, BLOOD_STAND, true));
+	}
+
+	@Test
+	public void relogHintHiddenAfterWalkingAwayInSoulModeAndWithoutATile()
+	{
+		WorldPoint pastEdge = ZeahRcArea.BLOOD_ALTAR.dy(-13);
+		assertFalse(relogHint(RotationStep.RETURN_TO_MINE, RcMode.BLOOD, pastEdge, true));
+		assertFalse(relogHint(RotationStep.RETURN_TO_MINE, RcMode.SOUL, BLOOD_STAND, true));
+		assertFalse(relogHint(RotationStep.RETURN_TO_MINE, RcMode.BLOOD, null, true));
+	}
+
+	private static boolean relogHint(RotationStep step, RcMode rune, WorldPoint tile, boolean oneClickLost)
+	{
+		return BloodAltarReach.showsRelogHint(step, rune, tile, oneClickLost);
 	}
 
 	private static BloodAltarReach.State at(WorldPoint tile, boolean altarInScene)

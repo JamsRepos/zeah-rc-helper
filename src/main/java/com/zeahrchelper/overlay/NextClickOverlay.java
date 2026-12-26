@@ -89,7 +89,7 @@ public class NextClickOverlay extends Overlay
 		return null;
 	}
 
-	/** Outlines the tile where relogging restores One-click, with its label. */
+	/** Outlines the tile where relogging keeps One-click on later Trips, with its label. */
 	private void renderRelogHint(Graphics2D graphics, WorldPoint tile)
 	{
 		LocalPoint local = sceneLocal(tile);

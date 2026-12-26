@@ -9,6 +9,7 @@ This plugin conflicts with [Easy Arceuus Runecrafting](https://github.com/poi56i
 - **Next click** — the runestone, shortcut, or altar you should click is highlighted.
 - **Path** — a line on the floor and/or minimap to where you are going. Shortcuts you qualify for are used automatically. Choose where it draws (or turn it off) under Path display.
 - **Blood altar from Dark Altar** — after the second venerate, a filled tile marked **Stand Here** appears south of the Dark Altar; stand on it, then **Click Here** on the Blood Altar. The status panel spells out the same step. Paths to the Dark Altar use that stand tile so the Blood Altar stays loaded.
+- **Relog here** — if the Blood Altar wasn't loaded at the Dark Altar, a tile beside the Blood Altar is marked once you finish crafting. Log out and back in there to click it from the Dark Altar on later trips.
 - **Fragment count** — the fragment stack in your inventory shows how many you have.
 - **Status panel** — what to do next, plus:
   - **Essence** — a reminder in Blood mode when essence is missing, needs activating, or is low on charges

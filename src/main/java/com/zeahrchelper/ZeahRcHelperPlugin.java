@@ -351,6 +351,7 @@ public class ZeahRcHelperPlugin extends Plugin
 		{
 			// No ticks run during a hop, so the Idle timers would be stale on the new world.
 			resetAlerts();
+			rotationHelper.onWorldHop();
 		}
 		else if (event.getGameState() == GameState.LOGGED_IN)
 		{
@@ -360,7 +361,7 @@ public class ZeahRcHelperPlugin extends Plugin
 		}
 		else if (event.getGameState() == GameState.LOGIN_SCREEN)
 		{
-			// Keep the Trip: relogging beside the Dark Altar is how One-click is restored mid-Trip.
+			// Keep the Trip: the relog hint sends the player through here, and a relog can come mid-Trip.
 			rotationHelper.onLoggedOut();
 			reminderService.reset();
 			inventoryChecker.reset();

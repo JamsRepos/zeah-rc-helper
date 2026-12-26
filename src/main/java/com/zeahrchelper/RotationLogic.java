@@ -135,7 +135,12 @@ final class RotationLogic
 	{
 		boolean hasFrags = inv.isHasFragments();
 		boolean tripOver = !hasFrags && inv.getDarkBlocks() == 0;
-		boolean newFirstLoad = !hasFrags && inv.getDenseBlocks() > 0;
-		return !tripOver && !newFirstLoad;
+		return !tripOver && !isNewFirstLoad(inv);
+	}
+
+	/** Dense Blocks without Fragments: the First Load of a new Trip is being mined. */
+	static boolean isNewFirstLoad(InventorySnapshot inv)
+	{
+		return !inv.isHasFragments() && inv.getDenseBlocks() > 0;
 	}
 }
