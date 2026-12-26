@@ -27,12 +27,16 @@ public final class ZeahRcArea
 	/** South-west tile of the Blood Altar object's 4x4 footprint, read from the scene in game. */
 	public static final WorldPoint BLOOD_ALTAR_FOOTPRINT_SW = new WorldPoint(1716, 3829, 0);
 	public static final int BLOOD_ALTAR_FOOTPRINT_SIZE = 4;
-	/** Stand tile south of the Blood Altar, where the Dark Altar walk arrives. Picked from the collision data. */
+	/**
+	 * Stand tile south of the Blood Altar, where the Dark Altar walk arrives. Picked from the collision
+	 * data. Also the tile marked for the relog that keeps One-click on later Trips; see ADR-0003.
+	 */
 	public static final WorldPoint BLOOD_ALTAR_STAND = new WorldPoint(1717, 3827, 0);
 	/**
 	 * Where to reach before touching the Dark Altar on a blood trip: four tiles south of it. The
-	 * nearest tile to the Dark Altar from which the Blood Altar can still be clicked, and where a
-	 * relog restores One-click (one on the Dark Altar's own tile doesn't). The walk in from the mine
+	 * nearest tile to the Dark Altar from which the Blood Altar can still be clicked. A relog here
+	 * restores One-click for one Trip only (one on the Dark Altar's own tile doesn't restore it), so
+	 * the relog hint marks {@link #BLOOD_ALTAR_STAND} instead. The walk in from the mine
 	 * reloads the scene before here, at x 1727 or 1719; see ADR-0003.
 	 */
 	public static final WorldPoint DARK_APPROACH = new WorldPoint(1718, 3878, 0);
@@ -113,8 +117,12 @@ public final class ZeahRcArea
 
 	public static boolean isAtBloodAltar(Client client)
 	{
-		WorldPoint loc = player(client);
-		return loc != null && loc.distanceTo(BLOOD_ALTAR) <= 12;
+		return isAtBloodAltar(player(client));
+	}
+
+	public static boolean isAtBloodAltar(WorldPoint tile)
+	{
+		return tile != null && tile.distanceTo(BLOOD_ALTAR) <= 12;
 	}
 
 	public static boolean isAtSoulAltar(Client client)

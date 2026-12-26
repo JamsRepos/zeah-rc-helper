@@ -1,5 +1,6 @@
 package com.zeahrchelper;
 
+import net.runelite.api.coords.WorldPoint;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -16,7 +17,7 @@ public class TripProgressTest
 	@Test
 	public void relogOnTheSameAccountKeepsTheTrip()
 	{
-		// Relogging at the Dark Altar to restore One-click must not turn the Second Load back into the First.
+		// A relog at the Dark Altar must not turn the Second Load back into the First.
 		TripProgress trip = secondLoadOn(ACCOUNT);
 
 		trip.loggedIn(ACCOUNT);
@@ -211,6 +212,90 @@ public class TripProgressTest
 		trip.loggedIn(ACCOUNT);
 
 		assertTrue(trip.isSecondLoadReached());
+	}
+
+	@Test
+	public void relogAtTheBloodAltarClearsALostOneClick()
+	{
+		TripProgress trip = oneClickLostOn(ACCOUNT);
+
+		relogAt(trip, ZeahRcArea.BLOOD_ALTAR_STAND);
+
+		assertFalse(trip.isOneClickLost());
+	}
+
+	@Test
+	public void relogAtTheDarkAltarKeepsOneClickLost()
+	{
+		// It restores One-click for this Trip only, so the Blood Altar relog is still needed.
+		TripProgress trip = oneClickLostOn(ACCOUNT);
+
+		relogAt(trip, ZeahRcArea.DARK_APPROACH);
+		trip.noteTile(ZeahRcArea.BLOOD_ALTAR_STAND);
+
+		assertTrue(trip.isOneClickLost());
+	}
+
+	@Test
+	public void walkingToTheBloodAltarKeepsOneClickLost()
+	{
+		TripProgress trip = oneClickLostOn(ACCOUNT);
+
+		trip.noteTile(ZeahRcArea.BLOOD_ALTAR_STAND);
+
+		assertTrue(trip.isOneClickLost());
+	}
+
+	@Test
+	public void theLoginTileIsTheFirstOneSeen()
+	{
+		TripProgress trip = oneClickLostOn(ACCOUNT);
+
+		trip.loggingOut();
+		trip.loggedIn(ACCOUNT);
+		trip.noteTile(null);
+		trip.noteTile(ZeahRcArea.BLOOD_ALTAR_STAND);
+
+		assertFalse(trip.isOneClickLost());
+	}
+
+	@Test
+	public void finishingTheCraftKeepsOneClickLostUntilANewFirstLoad()
+	{
+		TripProgress trip = oneClickLostOn(ACCOUNT);
+
+		trip.crossCheck(carrying(0, 0, 0, true));
+		trip.noteStep(RotationStep.RETURN_TO_MINE);
+		assertTrue(trip.isOneClickLost());
+
+		trip.noteStep(RotationStep.MINE_FIRST);
+		trip.crossCheck(carrying(1, 0, 0, true));
+		assertFalse(trip.isOneClickLost());
+	}
+
+	@Test
+	public void anotherAccountDoesNotInheritALostOneClick()
+	{
+		TripProgress trip = oneClickLostOn(ACCOUNT);
+
+		trip.loggedIn(OTHER_ACCOUNT);
+
+		assertFalse(trip.isOneClickLost());
+	}
+
+	private TripProgress oneClickLostOn(long account)
+	{
+		TripProgress trip = secondLoadOn(account);
+		trip.noteTile(ZeahRcArea.DARK_APPROACH);
+		trip.noteOneClickLost();
+		return trip;
+	}
+
+	private static void relogAt(TripProgress trip, WorldPoint tile)
+	{
+		trip.loggingOut();
+		trip.loggedIn(ACCOUNT);
+		trip.noteTile(tile);
 	}
 
 	private TripProgress secondLoadOn(long account)

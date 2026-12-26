@@ -4,10 +4,11 @@ import javax.annotation.Nullable;
 import javax.inject.Inject;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
+import net.runelite.api.coords.WorldPoint;
 
 /**
- * How far the current Trip has got. Kept through a relog on the same account, so relogging beside
- * the Dark Altar to restore One-click doesn't make the Second Load look like the First.
+ * How far the current Trip has got. Kept through a relog on the same account, so a relog mid-Trip
+ * doesn't make the Second Load look like the First.
  * <p>
  * Whether the Second Load has been reached is also saved per account, so Resume still points to
  * the altar after a client restart or the plugin being turned off and on (issue #40).
@@ -35,6 +36,11 @@ final class TripProgress
 	/** True once the Second Load has actually been mined this Trip - there is no Third Load. */
 	@Getter
 	private boolean secondLoadReached;
+	/** True from One-click being found lost at the Dark Altar until a relog at the Blood Altar or a new First Load. */
+	@Getter
+	private boolean oneClickLost;
+	/** True from a logout or world hop until the first tile seen after it. */
+	private boolean loginTilePending;
 	private long account = NO_ACCOUNT;
 
 	@Inject
@@ -64,6 +70,35 @@ final class TripProgress
 		account = accountHash;
 	}
 
+	/** A logout or world hop: the next tile seen is the one the player logs back in on. */
+	void loggingOut()
+	{
+		loginTilePending = true;
+	}
+
+	/**
+	 * This tick's tile. Logging back in at the Blood Altar keeps One-click on later Trips; one at
+	 * the Dark Altar restores it for a single Trip, so it doesn't count (see ADR-0003).
+	 */
+	void noteTile(@Nullable WorldPoint tile)
+	{
+		if (tile == null || !loginTilePending)
+		{
+			return;
+		}
+		loginTilePending = false;
+		if (ZeahRcArea.isAtBloodAltar(tile))
+		{
+			setOneClickLost(false, "relogged at the Blood Altar");
+		}
+	}
+
+	/** One-click was found lost at the Dark Altar. */
+	void noteOneClickLost()
+	{
+		setOneClickLost(true, "Blood Altar not loaded at the Dark Altar");
+	}
+
 	/**
 	 * The active RS profile changed, possibly after {@link #loggedIn} read the previous one. Every
 	 * change is written through, so the profile is authoritative: if it agrees with memory the Trip
@@ -88,13 +123,17 @@ final class TripProgress
 		log.debug("secondLoadReached loaded: {}", secondLoadReached);
 	}
 
-	/** Clear the flag when the inventory shows the Trip has ended or a new First Load has started. */
+	/** Clear what the inventory shows is over: the Trip has ended, or a new First Load has started. */
 	void crossCheck(InventorySnapshot inventory)
 	{
 		// An inventory that hasn't arrived yet scans as empty, which would look like the Trip ended.
 		if (!inventory.isInventoryLoaded())
 		{
 			return;
+		}
+		if (RotationLogic.isNewFirstLoad(inventory))
+		{
+			setOneClickLost(false, "new First Load");
 		}
 		if (secondLoadReached && !RotationLogic.keepsSecondLoadReached(inventory))
 		{
@@ -128,9 +167,20 @@ final class TripProgress
 		log.debug("secondLoadReached → {} ({})", value, reason);
 	}
 
+	private void setOneClickLost(boolean value, String reason)
+	{
+		if (value == oneClickLost)
+		{
+			return;
+		}
+		oneClickLost = value;
+		log.debug("oneClickLost → {} ({})", value, reason);
+	}
+
 	private void clearTrip()
 	{
 		lastStep = RotationStep.IDLE;
 		secondLoadReached = false;
+		oneClickLost = false;
 	}
 }
