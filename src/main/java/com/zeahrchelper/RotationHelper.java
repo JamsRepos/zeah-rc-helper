@@ -47,6 +47,10 @@ public class RotationHelper
 	private final TripProgress trip;
 	/** True after the player clicks the Blood Altar during GO_ALTAR — hide Stand Here while walking. */
 	private boolean bloodAltarClickCommitted;
+	/** The loaded scene's base and the player's tile last tick, for logging where a reload fired. */
+	private int sceneBaseX = -1;
+	private int sceneBaseY = -1;
+	private WorldPoint lastTile;
 
 	@Inject
 	RotationHelper(
@@ -172,6 +176,7 @@ public class RotationHelper
 		Player player = client.getLocalPlayer();
 		WorldPoint start = player == null ? null : player.getWorldLocation();
 		trip.noteTile(start);
+		logSceneReload(start);
 		if (!ZeahRcArea.isInArceuusRc(client))
 		{
 			currentAction = HelperAction.idle();
@@ -294,6 +299,25 @@ public class RotationHelper
 			colorFor(step),
 			worldHintFor(altarReach),
 			relogHint ? ZeahRcArea.BLOOD_ALTAR_STAND : null);
+	}
+
+	/** One-click depends on where the scene last reloaded (ADR-0003), so log each reload's tile. */
+	private void logSceneReload(WorldPoint tile)
+	{
+		WorldView worldView = client.getTopLevelWorldView();
+		if (worldView == null)
+		{
+			return;
+		}
+		if (worldView.getBaseX() != sceneBaseX || worldView.getBaseY() != sceneBaseY)
+		{
+			log.debug("scene reload: base ({},{}) → ({},{}) altarInScene={} tile={} previousTile={}",
+				sceneBaseX, sceneBaseY, worldView.getBaseX(), worldView.getBaseY(),
+				sceneTracker.isBloodAltarInScene(), tile, lastTile);
+			sceneBaseX = worldView.getBaseX();
+			sceneBaseY = worldView.getBaseY();
+		}
+		lastTile = tile;
 	}
 
 	/** Which of the two runestones the object is, or null for none. */
